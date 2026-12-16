@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sleep log</title>
+<meta name="claude:search" content="A personal sleep tracker. Pick the night on a month calendar, drag bedtime and wake-up handles along an evening-to-evening timeline, and it works out how long you slept, refusing entries that overlap another. Each night is saved as a record you can edit or delete later, with a night-sky timeline of recent nights. A Stats page shows average bedtime, wake-up and sleep length over the last week, 15 days or month, against a target sleep time, marking nights green when within 15 minutes of it and red otherwise, and totals sleep debt or surplus. Also known as a sleep diary or sleep journal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f2fb,#0c0b1d);--sky:light-dark(#1d1a4a,#15133a);--card:light-dark(#fff,#191734);--ink:light-dark(#17152e,#ece9ff);--mute:light-dark(#5d5a7a,#a19dc4);--line:light-dark(#e2def3,#2c2950);--moon:#ffcf5c;--acc:#7c6cff;--bad:#e5484d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Sora,Inter,sans-serif;line-height:1.05;margin:0}
+button,input,textarea{font:inherit;font-size:16px}
+:focus-visible{outline:3px solid var(--moon);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--sky);color:#efeaff;padding:28px 0 32px;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(1.5px 1.5px at 12% 30%,#fff9,transparent),radial-gradient(1px 1px at 30% 70%,#fff8,transparent),radial-gradient(1.5px 1.5px at 55% 20%,#fffa,transparent),radial-gradient(1px 1px at 78% 60%,#fff7,transparent),radial-gradient(1.5px 1.5px at 90% 25%,#fff9,transparent),radial-gradient(1px 1px at 45% 85%,#fff6,transparent);pointer-events:none}
+.top{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;position:relative}
+.hero h1{font-size:clamp(32px,6vw,48px)}
+.hero h1 span{color:var(--moon)}
+.sub{color:#c7c1ee;margin:8px 0 0}
+.stats{display:flex;gap:28px;flex-wrap:wrap}
+.stat b{display:block;font:700 28px/1 Sora,sans-serif;color:#fff}
+.stat small{color:#b8b2e2;font-size:13px}
+.grid{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:24px;margin-top:24px;position:relative;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+form{background:#ffffff0d;border:1px solid #ffffff1f;color:#efeaff;border-radius:16px;padding:20px;display:grid;gap:16px}
+form h2{font-size:20px;color:#fff}
+.lbl{font-size:14px;font-weight:600;color:#c7c1ee;margin:0 0 6px}
+/* calendar */
+.cal-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cal-h b{font:600 16px Sora,sans-serif;color:#fff}
+.nav{width:44px;height:44px;border-radius:10px;border:1px solid #ffffff26;background:#ffffff0f;color:#efeaff;cursor:pointer;font-size:20px;line-height:1}
+.nav:disabled{opacity:.3;cursor:default}
+.dow,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.dow{font-size:12px;color:#8f89c0;margin:8px 0 4px}
+.day{height:40px;border:0;border-radius:10px;background:transparent;color:#ddd8ff;cursor:pointer;position:relative;font-size:15px}
+.day:hover:not(:disabled){background:#ffffff14}
+.day:disabled{color:#5a5590;cursor:default}
+.day.today{box-shadow:inset 0 0 0 1.5px var(--moon)}
+.day.has::after{content:"";position:absolute;left:50%;bottom:5px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#9d90ff}
+.day.sel{background:var(--acc);color:#fff;font-weight:600}
+.day.sel::after{background:#fff}
+.out{visibility:hidden}
+.picked{margin:6px 0 0;font-size:14px;color:#a9a3d6}
+.picked b{color:#fff}
+/* time slider */
+.slider{padding:6px 12px 0}
+.strack{position:relative;height:44px;border-radius:10px;background:linear-gradient(90deg,#f3dcc4 0%,#2b2763 25%,#1d1a4a 50%,#3d3a8a 62%,#ffe4a8 75%,#fff2cc 100%);touch-action:none;cursor:pointer}
+.sfill{position:absolute;top:8px;bottom:8px;border-radius:6px;background:#9d90ffcc;border:2px solid #fff}
+.sfill.err{background:#e5484dcc}
+.sother{position:absolute;top:8px;bottom:8px;border-radius:6px;background:repeating-linear-gradient(45deg,#fff9 0 4px,#fff3 4px 8px)}
+.knob{position:absolute;top:50%;width:28px;height:44px;margin:-22px 0 0 -14px;border-radius:10px;border:3px solid #fff;background:var(--acc);box-shadow:0 2px 6px #0005;cursor:grab;padding:0;touch-action:none}
+.knob:active{cursor:grabbing}
+#kWake{background:var(--moon)}
+.sticks{display:flex;justify-content:space-between;font-size:12px;color:#8f89c0;margin:6px -12px 0}
+.tcards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.tc{border:1px solid #ffffff1f;border-radius:12px;padding:8px;text-align:center}
+.tc small{display:block;font-size:12px;color:#a9a3d6;font-weight:600}
+.tc .tv{font:700 22px/1.2 Sora,sans-serif;color:#fff}
+.tc .td{font-size:12px;color:#a9a3d6}
+.step{display:flex;gap:6px;justify-content:center;margin-top:6px}
+.step button{min-width:44px;height:36px;border-radius:8px;border:1px solid #ffffff26;background:#ffffff0f;color:#efeaff;cursor:pointer;font-size:13px;font-weight:600}
+textarea{width:100%;padding:10px 12px;border:1px solid #ffffff26;border-radius:10px;background:#ffffff0a;color:#efeaff;min-height:60px;resize:vertical}
+textarea::placeholder{color:#7f79b0}
+.calc{background:#ffffff12;border-radius:12px;padding:12px 14px}
+.calc b{font:700 30px/1.1 Sora,sans-serif;color:#c9c1ff;display:block}
+.calc span{font-size:13px;color:#a9a3d6}
+.calc.err{background:#e5484d26}
+.calc.err b{color:#ff8f8f;font-size:18px}
+/* tabs + stats page */
+.tabs{display:flex;gap:6px;background:#ffffff0f;border:1px solid #ffffff1f;border-radius:12px;padding:4px;margin-top:18px;width:max-content;max-width:100%;position:relative}
+.tabs a{min-height:40px;display:flex;align-items:center;padding:0 18px;border-radius:9px;color:#c7c1ee;text-decoration:none;font-weight:600}
+.tabs a.on{background:var(--acc);color:#fff}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #ffffff26;background:#ffffff0f;color:#efeaff;cursor:pointer;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--moon);color:#1d1a4a;border-color:var(--moon)}
+.shead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:24px;position:relative}
+.shead h2{font-size:clamp(24px,4vw,32px);color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px;margin-top:18px;position:relative}
+.tile{background:#ffffff0d;border:1px solid #ffffff1f;border-radius:16px;padding:18px}
+.tile small{display:block;color:#b8b2e2;font-size:14px;font-weight:600}
+.tile b{display:block;font:700 clamp(30px,5vw,40px)/1.1 Sora,sans-serif;color:#fff;margin:6px 0 4px}
+.tile span{font-size:13px;color:#a9a3d6}
+.tile.bed b{color:#c9c1ff}.tile.wake b{color:var(--moon)}
+.panel{background:#ffffff0d;border:1px solid #ffffff1f;border-radius:16px;padding:18px;margin-top:14px;position:relative}
+.panel h3{font:600 18px Sora,sans-serif;color:#fff;margin:0 0 4px}
+.panel p{margin:0;color:#a9a3d6;font-size:13px}
+.avgline{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--moon);border-radius:2px}
+.avgline.b{background:#c9c1ff}
+.target{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.tset{display:flex;align-items:center;gap:10px}
+.tset b{font:700 30px/1 Sora,sans-serif;color:#fff;min-width:5.2ch;text-align:center}
+.tset button{width:44px;height:44px;border-radius:10px;border:1px solid #ffffff26;background:#ffffff0f;color:#efeaff;cursor:pointer;font-size:20px}
+.verdict{font-weight:600;font-size:15px;padding:8px 14px;border-radius:10px}
+.ok{--g:#3ecf8e}.no{--g:#ff6b6b}
+.verdict.ok,.verdict.no{background:color-mix(in srgb,var(--g) 18%,transparent);color:var(--g)}
+.tile.ok,.tile.no{border-color:color-mix(in srgb,var(--g) 55%,transparent);background:color-mix(in srgb,var(--g) 12%,transparent)}
+.tile.ok b,.tile.no b{color:var(--g)}
+.bar.ok{background:linear-gradient(90deg,#1f9d6b,#3ecf8e)}
+.bar.no{background:linear-gradient(90deg,#e5484d,#ff8f8f)}
+.dur.ok,.dur.no{color:var(--g)}
+.tgline{font-size:12px;color:#a9a3d6;display:block;font-weight:500}
+.debt{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.debt>div:first-child{flex:1 1 280px}
+.dbig{text-align:end}
+.dbig b{display:block;font:700 clamp(34px,6vw,48px)/1 Sora,sans-serif;color:#fff}
+.dbig span{font-size:13px;color:#a9a3d6}
+[hidden]{display:none!important}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--acc);color:#fff;font-weight:600;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.ghost{background:transparent;color:inherit;border:1.5px solid currentColor}
+.tl{background:#ffffff0d;border:1px solid #ffffff1f;border-radius:16px;padding:18px}
+.tl h2{font-size:20px;color:#fff}
+.axis,.bar-row{display:grid;grid-template-columns:92px minmax(0,1fr) 72px;gap:10px;align-items:center}
+.axis{font-size:12px;color:#a9a3d6;margin:12px 0 6px}
+.ticks{display:flex;justify-content:space-between}
+.bar-row{padding:5px 0;font-size:13px;color:#d9d4ff}
+.track{position:relative;height:22px;border-radius:6px;background:repeating-linear-gradient(90deg,#ffffff10 0 1px,transparent 1px calc(100%/12))}
+.bar{position:absolute;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,#7c6cff,#b3a8ff)}
+.bar.short{background:linear-gradient(90deg,#e5484d,#ff8f8f)}
+.dur{text-align:end;font-weight:600;color:#fff}
+.empty{color:#b8b2e2;padding:24px 0;text-align:center}
+.legend{font-size:12px;color:#a9a3d6;margin-top:10px}
+</style>
+<header class="hero">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Sleep <span>log</span></h1>
+        <p class="sub">Pick the night, drag your bedtime and wake-up. The hours are worked out for you.</p>
+      </div>
+      <div class="stats">
+        <div class="stat"><b id="sAvg">–</b><small>avg, last 7 nights</small></div>
+        <div class="stat"><b id="sLast">–</b><small>last night</small></div>
+        <div class="stat"><b id="sDebt">–</b><small id="sDebtL">sleep debt, all time</small></div>
+        <div class="stat"><b id="sCount">0</b><small>nights logged</small></div>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Pages"><a href="#log" id="tLog">Log</a><a href="#stats" id="tStats">Stats</a></nav>
+
+    <section id="pStats" hidden aria-label="Stats">
+      <div class="shead">
+        <h2 id="stTitle">Your sleep, last 7 days</h2>
+        <div class="seg" id="seg">
+          <button type="button" data-n="7" aria-pressed="true">Last week</button>
+          <button type="button" data-n="15" aria-pressed="false">Last 15 days</button>
+          <button type="button" data-n="30" aria-pressed="false">Last month</button>
+        </div>
+      </div>
+      <div class="panel target">
+        <div>
+          <h3>Target sleep</h3>
+          <p>Within 15 minutes either side counts as on target.</p>
+        </div>
+        <div class="tset">
+          <button type="button" id="tMinus" aria-label="Lower target by 15 minutes">−</button>
+          <b id="tVal" aria-live="polite">8h 00m</b>
+          <button type="button" id="tPlus" aria-label="Raise target by 15 minutes">+</button>
+        </div>
+        <span class="verdict" id="verdict"></span>
+      </div>
+      <div class="panel debt">
+        <div><h3>Sleep debt</h3><p>Each night counts against the target that was set when you saved or last edited it. Changing the target only affects nights you add or edit from now on.</p></div>
+        <div class="dbig"><b id="debtAll">–</b><span id="debtAllW">Total sleep debt</span></div>
+      </div>
+      <div class="tiles">
+        <div class="tile bed"><small>Average bedtime</small><b id="stBed">–</b><span id="stBedR"></span></div>
+        <div class="tile wake"><small>Average wake-up</small><b id="stWake">–</b><span id="stWakeR"></span></div>
+        <div class="tile" id="stDurT"><small>Average sleep</small><b id="stDur">–</b><span id="stDurR"></span></div>
+        <div class="tile" id="stDebtT"><small>Sleep debt in this period</small><b id="stDebt">–</b><span><span id="stDebtW">sleep debt</span> · <span id="stDebtR"></span></span></div>
+        <div class="tile"><small>Nights on target</small><b id="stHit">–</b><span id="stHitR"></span></div>
+        <div class="tile"><small>Nights logged</small><b id="stN">–</b><span id="stNR"></span></div>
+      </div>
+      <div class="panel">
+        <h3>Each night in this period</h3>
+        <p>Green: within 15 min of your target. Red: more than 15 min short or over. Purple line: average bedtime. Yellow line: average wake-up.</p>
+        <div class="axis"><span></span><div class="ticks"><span>6 pm</span><span>12 am</span><span>6 am</span><span>12 pm</span><span>6 pm</span></div><span></span></div>
+        <div id="stBars"></div>
+      </div>
+    </section>
+
+    <div class="grid" id="pLog">
+      <form id="f" novalidate>
+        <h2 id="fTitle">Log a night</h2>
+
+        <div>
+          <p class="lbl">1. Which night?</p>
+          <div class="cal-h">
+            <button type="button" class="nav" id="cPrev" aria-label="Previous month">‹</button>
+            <b id="cMonth"></b>
+            <button type="button" class="nav" id="cNext" aria-label="Next month">›</button>
+          </div>
+          <div class="dow"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+          <div class="days" id="cDays"></div>
+          <p class="picked">Night of <b id="pickedDate"></b> · dots mark nights already logged</p>
+        </div>
+
+        <div>
+          <p class="lbl">2. Drag to set bedtime (purple) and wake-up (yellow)</p>
+          <div class="slider">
+            <div class="strack" id="strack">
+              <div id="others"></div>
+              <div class="sfill" id="sFill"></div>
+              <button type="button" class="knob" id="kBed" role="slider" aria-label="Bedtime"></button>
+              <button type="button" class="knob" id="kWake" role="slider" aria-label="Wake-up time"></button>
+            </div>
+          </div>
+          <div class="sticks"><span>6 pm</span><span>10 pm</span><span>2 am</span><span>6 am</span><span>10 am</span><span>2 pm</span><span>6 pm</span></div>
+        </div>
+
+        <div class="tcards">
+          <div class="tc"><small>Went to bed</small><div class="tv" id="bedV"></div><div class="td" id="bedD"></div>
+            <div class="step"><button type="button" data-k="bed" data-s="-15">−15m</button><button type="button" data-k="bed" data-s="15">+15m</button></div></div>
+          <div class="tc"><small>Woke up</small><div class="tv" id="wakeV"></div><div class="td" id="wakeD"></div>
+            <div class="step"><button type="button" data-k="wake" data-s="-15">−15m</button><button type="button" data-k="wake" data-s="15">+15m</button></div></div>
+        </div>
+
+        <label class="lbl" style="display:grid;gap:4px;margin:0">Note (optional)<textarea id="note" maxlength="300" placeholder="Coffee late, woke once…"></textarea></label>
+        <div class="calc" id="calc"><b id="calcV">–</b><span id="calcS"></span></div>
+        <div class="btns">
+          <button class="btn" id="save" type="submit">Save night</button>
+          <button class="btn ghost" id="cancel" type="button" hidden>Cancel edit</button>
+        </div>
+      </form>
+      <section class="tl" aria-label="Recent nights timeline">
+        <h2>Last 10 nights</h2>
+        <div class="axis"><span></span><div class="ticks"><span>6 pm</span><span>12 am</span><span>6 am</span><span>12 pm</span><span>6 pm</span></div><span></span></div>
+        <div id="bars"></div>
+        <p class="legend">Bars run from bedtime to wake-up. Red marks nights under 6 hours.</p>
+      </section>
+    </div>
+  </div>
+</header>
+
+<style>
+.recs{padding:32px 0 48px}
+.recs .head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.recs h2{font-size:28px}
+#q{max-width:260px;width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px}
+.list{display:grid;gap:10px}
+.rec{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) auto auto;gap:14px;align-items:center}
+.rec.editing{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+@media(max-width:700px){.rec{grid-template-columns:minmax(0,1fr) auto}.rec .times{grid-column:1/-1;order:3}.rec .acts{grid-column:1/-1;order:4}}
+.rec .d b{display:block;font:600 17px/1.2 Sora,sans-serif}
+.stamp{color:var(--mute);font-size:13px}
+.times{font-size:14px}
+.times span{color:var(--mute)}
+.hrs{font:700 24px/1 Sora,sans-serif;color:var(--acc);text-align:end;white-space:nowrap}
+.hrs.short{color:var(--bad)}
+.acts{display:flex;gap:8px}
+.sm{min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;font-weight:500}
+.sm.del{color:var(--bad)}
+.note{grid-column:1/-1;font-size:14px;color:var(--mute);margin-top:-6px}
+.status{font-size:13px;color:var(--mute);margin-top:12px}
+.modal{position:fixed;inset:0;background:#0009;display:grid;place-items:center;padding:20px;z-index:9}
+.modal[hidden]{display:none}
+.box{background:var(--card);color:var(--ink);border-radius:16px;padding:22px;max-width:380px;width:100%}
+.box p{margin:0 0 16px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#17152e;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}
+.toast.on{opacity:1}
+</style>
+<main class="recs wrap" id="pRecs">
+  <div class="head">
+    <h2>All records</h2>
+    <input id="q" type="search" placeholder="Search date or note" aria-label="Search records">
+  </div>
+  <div class="list" id="list"></div>
+  <p class="status" id="status">Loading your records…</p>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="mTxt">
+    <p id="mTxt">Delete this night?</p>
+    <div class="btns">
+      <button class="btn" id="mYes" style="background:var(--bad)">Delete</button>
+      <button class="btn ghost" id="mNo">Keep it</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const toD=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const parseDT=(d,t)=>{if(!d||!t)return null;const[y,m,dd]=d.split('-').map(Number);const[h,mi]=t.split(':').map(Number);return new Date(y,m-1,dd,h,mi)};
+const addDays=(s,n)=>{const d=toD(s);d.setDate(d.getDate()+n);return ymd(d)};
+const fmtDur=min=>`${Math.floor(min/60)}h ${pad(Math.round(min%60))}m`;
+const fmtDate=s=>toD(s).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+const fmtShort=d=>d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+const fmtTime=dt=>dt.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+const fmtStamp=ms=>new Date(ms).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
+
+// A bedtime before noon belongs to the morning after the "night of" date
+const bedDT=r=>{const b=parseDT(r.date,r.bed);if(b&&b.getHours()<12)b.setDate(b.getDate()+1);return b};
+const wakeDT=r=>parseDT(r.wDate,r.wTime);
+const minutes=r=>{const b=bedDT(r),w=wakeDT(r);return b&&w?(w-b)/60000:null};
+
+// Slider: minutes from 6 pm on the night's date, 0..1440 (6 pm → 6 pm next day)
+const WIN=1440,BED_MAX=1080,STEP=5,MIN_SLEEP=15;
+const winStart=date=>{const d=toD(date);d.setHours(18);return d};
+
+let recs=[],editId=null,store=null;
+let sel,bedOff=300,wakeOff=780,calM;
+
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2400)}
+
+const offTime=o=>{const t=(1080+o)%1440;return pad(Math.floor(t/60))+':'+pad(t%60)};
+const offDate=o=>o>=360?addDays(sel,1):sel;
+function formVals(){return{date:sel,bed:offTime(bedOff),wDate:offDate(wakeOff),wTime:offTime(wakeOff),note:$('note').value.trim()}}
+
+function overlapping(v){
+  const b=bedDT(v),w=wakeDT(v);
+  return recs.find(r=>r.id!==editId&&minutes(r)>0&&bedDT(r)<w&&b<wakeDT(r));
+}
+
+// --- calendar ---
+function drawCal(){
+  const today=new Date(),tY=ymd(today);
+  const y=calM.getFullYear(),m=calM.getMonth();
+  $('cMonth').textContent=calM.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  $('cNext').disabled=y>today.getFullYear()||(y===today.getFullYear()&&m>=today.getMonth());
+  const first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate();
+  const logged=new Set(recs.map(r=>r.date));
+  let h='';
+  for(let i=0;i<first;i++)h+='<span class="out"></span>';
+  for(let d=1;d<=n;d++){
+    const s=`${y}-${pad(m+1)}-${pad(d)}`;
+    const cls=['day',s===sel?'sel':'',s===tY?'today':'',logged.has(s)?'has':''].join(' ');
+    h+=`<button type="button" class="${cls}" data-day="${s}" ${s>tY?'disabled':''} aria-pressed="${s===sel}" aria-label="${esc(fmtDate(s))}${logged.has(s)?', logged':''}">${d}</button>`;
+  }
+  $('cDays').innerHTML=h;
+  $('pickedDate').textContent=fmtDate(sel);
+}
+
+// --- slider ---
+function drawSlider(){
+  const pc=o=>o/WIN*100;
+  $('kBed').style.left=pc(bedOff)+'%';$('kWake').style.left=pc(wakeOff)+'%';
+  $('sFill').style.left=pc(bedOff)+'%';$('sFill').style.width=pc(wakeOff-bedOff)+'%';
+  const st=winStart(sel);
+  $('others').innerHTML=recs.filter(r=>r.id!==editId&&minutes(r)>0).map(r=>{
+    const a=Math.max(0,(bedDT(r)-st)/60000),b=Math.min(WIN,(wakeDT(r)-st)/60000);
+    return b>a?`<div class="sother" style="left:${pc(a)}%;width:${pc(b-a)}%"></div>`:'';
+  }).join('');
+  const v=formVals(),b=bedDT(v),w=wakeDT(v);
+  $('bedV').textContent=fmtTime(b);$('bedD').textContent=fmtShort(b);
+  $('wakeV').textContent=fmtTime(w);$('wakeD').textContent=fmtShort(w);
+  $('kBed').setAttribute('aria-valuetext',fmtTime(b)+' '+fmtShort(b));
+  $('kWake').setAttribute('aria-valuetext',fmtTime(w)+' '+fmtShort(w));
+  updCalc();
+}
+function setOff(k,o){
+  o=Math.round(o/STEP)*STEP;
+  if(k==='bed')bedOff=Math.max(0,Math.min(BED_MAX,Math.min(o,wakeOff-MIN_SLEEP)));
+  else wakeOff=Math.min(WIN,Math.max(o,bedOff+MIN_SLEEP));
+  drawSlider();
+}
+
+function updCalc(){
+  const v=formVals(),m=minutes(v),c=$('calc');
+  c.classList.remove('err');$('sFill').classList.remove('err');
+  const clash=overlapping(v);
+  if(clash){
+    c.classList.add('err');$('sFill').classList.add('err');
+    $('calcV').textContent='Overlaps another entry';
+    $('calcS').textContent=`Night of ${fmtDate(clash.date)}: ${fmtTime(bedDT(clash))} → ${fmtTime(wakeDT(clash))}. Move the handles clear of the striped block, or edit that entry instead.`;
+    $('save').disabled=true;return;
+  }
+  $('calcV').textContent=fmtDur(m);
+  $('calcS').textContent=`${fmtTime(bedDT(v))} ${fmtShort(bedDT(v))} → ${fmtTime(wakeDT(v))} ${fmtShort(wakeDT(v))}`;
+  $('save').disabled=false;
+}
+
+function defaultNight(){const n=new Date();if(n.getHours()<18)n.setDate(n.getDate()-1);return ymd(n)}
+function pickDay(s){sel=s;calM=new Date(toD(s).getFullYear(),toD(s).getMonth(),1);drawCal();drawSlider()}
+
+function resetForm(){
+  editId=null;bedOff=300;wakeOff=780;$('note').value='';
+  $('fTitle').textContent='Log a night';$('save').textContent='Save night';$('cancel').hidden=true;
+  pickDay(defaultNight());render();
+}
+
+function startEdit(id){
+  const r=recs.find(x=>x.id===id);if(!r)return;
+  editId=id;$('note').value=r.note||'';
+  const st=winStart(r.date);
+  bedOff=Math.max(0,Math.min(BED_MAX,Math.round((bedDT(r)-st)/60000)));
+  wakeOff=Math.min(WIN,Math.max(bedOff+MIN_SLEEP,Math.round((wakeDT(r)-st)/60000)));
+  $('fTitle').textContent='Edit night of '+fmtDate(r.date);$('save').textContent='Update night';$('cancel').hidden=false;
+  pickDay(r.date);render();
+  $('f').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function nightTotals(){
+  const m=new Map();
+  for(const r of recs){const n=minutes(r);if(!(n>0))continue;if(!m.has(r.date))m.set(r.date,{date:r.date,mins:0,segs:[],upd:-1,tgt:0});const o=m.get(r.date);o.mins+=n;o.segs.push(r);if((r.updated||0)>o.upd){o.upd=r.updated||0;o.tgt=recTarget(r)}}
+  return[...m.values()].map(o=>({...o,debt:o.tgt-o.mins})).sort((a,b)=>b.date.localeCompare(a.date));
+}
+
+function render(){
+  recs.sort((a,b)=>b.date.localeCompare(a.date)||bedDT(b)-bedDT(a));
+  const nights=nightTotals(),last7=nights.slice(0,7);
+  $('sAvg').textContent=last7.length?fmtDur(last7.reduce((s,r)=>s+r.mins,0)/last7.length):'–';
+  $('sLast').textContent=nights[0]?fmtDur(nights[0].mins):'–';
+  $('sCount').textContent=nights.length;
+  const dAll=fmtDebt(nights.reduce((s,n)=>s+n.debt,0));
+  $('sDebt').textContent=nights.length?dAll.val:'–';$('sDebt').style.color=nights.length?dAll.col:'';
+  $('sDebtL').textContent=nights.length?dAll.word+', all time':'sleep debt, all time';
+  renderStats();
+
+  $('bars').innerHTML=nights.length?nights.slice(0,10).map(n=>{
+    const st=winStart(n.date);
+    const segs=n.segs.map(r=>{const l=Math.max(0,(bedDT(r)-st)/60000/WIN*100),rt=Math.min(100,(wakeDT(r)-st)/60000/WIN*100);return `<div class="bar${n.mins<360?' short':''}" style="left:${l}%;width:${Math.max(1,rt-l)}%"></div>`}).join('');
+    return `<div class="bar-row"><span>${esc(fmtShort(toD(n.date)))}</span><div class="track">${segs}</div><span class="dur">${fmtDur(n.mins)}</span></div>`;
+  }).join(''):'<p class="empty">Your nights will appear here.</p>';
+
+  const q=$('q').value.trim().toLowerCase();
+  const shown=recs.filter(r=>!q||(fmtDate(r.date)+' '+r.date+' '+(r.note||'')).toLowerCase().includes(q));
+  $('list').innerHTML=shown.length?shown.map(r=>{
+    const mins=minutes(r),b=bedDT(r),w=wakeDT(r);
+    return `<article class="rec${r.id===editId?' editing':''}">
+      <div class="d"><b>${esc(fmtDate(r.date))}</b><small class="stamp">Target ${esc(fmtDur(recTarget(r)))} · saved ${esc(fmtStamp(r.created))}${r.updated&&r.updated!==r.created?' · edited '+esc(fmtStamp(r.updated)):''}</small></div>
+      <div class="times"><span>Bed</span> ${esc(fmtTime(b))} ${esc(b.toLocaleDateString(undefined,{day:'numeric',month:'short'}))} &nbsp;→&nbsp; <span>Up</span> ${esc(fmtTime(w))} ${esc(w.toLocaleDateString(undefined,{day:'numeric',month:'short'}))}</div>
+      <div class="hrs${mins<360?' short':''}">${mins>0?esc(fmtDur(mins)):'–'}</div>
+      <div class="acts"><button class="sm" data-e="${esc(r.id)}">Edit</button><button class="sm del" data-d="${esc(r.id)}">Delete</button></div>
+      ${r.note?`<div class="note">${esc(r.note)}</div>`:''}
+    </article>`}).join(''):`<p class="empty" style="color:var(--mute)">${recs.length?'No records match your search.':'No nights logged yet. Add your first one above.'}</p>`;
+}
+// --- stats page ---
+let range=7,target=480,legacy=null,saveTarget=()=>{};
+const TOL=15;
+const okT=t=>t>=180&&t<=840;
+try{const t=Number(localStorage.getItem('sleeplog.target'));if(okT(t))target=t;const l=Number(localStorage.getItem('sleeplog.legacy'));if(okT(l))legacy=l}catch(e){}
+// Records saved before targets were stamped keep the target that was set before the first change
+function recTarget(r){return okT(r.target)?r.target:(legacy??target)}
+const fmtAbs=m=>{m=Math.round(Math.abs(m));return m<60?m+'m':fmtDur(m)};
+function fmtDebt(d){
+  if(Math.abs(d)<1)return{val:'0m',word:'even',col:'#3ecf8e'};
+  return d>0?{val:fmtAbs(d),word:'sleep debt',col:'#ff6b6b'}:{val:fmtAbs(d),word:'sleep surplus',col:'#3ecf8e'};
+}
+function judge(m,tg=target){
+  const d=Math.round(m-tg),a=Math.abs(d)<60?Math.abs(d)+'m':fmtDur(Math.abs(d));
+  if(d<-TOL)return{cls:'no',text:`${a} short of target`,short:`−${a}`};
+  if(d>TOL)return{cls:'no',text:`${a} over target`,short:`+${a}`};
+  return{cls:'ok',text:'on target',short:d===0?'on target':(d>0?'+':'−')+a};
+}
+let tTimer;
+function bumpTarget(s){
+  if(legacy==null)legacy=target;
+  target=Math.max(180,Math.min(840,target+s));render();
+  try{localStorage.setItem('sleeplog.target',target);localStorage.setItem('sleeplog.legacy',legacy)}catch(e){}
+  clearTimeout(tTimer);tTimer=setTimeout(()=>saveTarget(target,legacy),600);
+}
+$('tMinus').addEventListener('click',()=>bumpTarget(-15));
+$('tPlus').addEventListener('click',()=>bumpTarget(15));
+function renderStats(){
+  const from=addDays(defaultNight(),-(range-1));
+  const nights=nightTotals().filter(n=>n.date>=from).map(n=>{
+    const st=winStart(n.date);
+    return{...n,bed:Math.min(...n.segs.map(r=>(bedDT(r)-st)/60000)),wake:Math.max(...n.segs.map(r=>(wakeDT(r)-st)/60000))};
+  });
+  const label={7:'last 7 days',15:'last 15 days',30:'last month'}[range];
+  $('stTitle').textContent='Your sleep, '+label;
+  const tm=o=>{const t=((1080+Math.round(o))%1440+1440)%1440;const d=new Date(2000,0,1,Math.floor(t/60),t%60);return fmtTime(d)};
+  const avg=a=>a.reduce((s,x)=>s+x,0)/a.length;
+  $('stN').textContent=nights.length;
+  $('stNR').textContent=`of ${range} nights, ${fmtShort(toD(from))} – ${fmtShort(toD(defaultNight()))}`;
+  $('tVal').textContent=fmtDur(target);
+  const all=nightTotals(),ad=fmtDebt(all.reduce((s,n)=>s+n.debt,0));
+  $('debtAll').textContent=all.length?ad.val:'–';$('debtAll').style.color=all.length?ad.col:'';
+  $('debtAllW').textContent=all.length?`${ad.word==='even'?'Even, no debt':'Total '+ad.word} across ${all.length} logged night${all.length>1?'s':''}`:'Total sleep debt';
+  const v=$('verdict'),dt=$('stDurT');
+  v.className='verdict';dt.className='tile';
+  if(!nights.length){
+    for(const id of['stBed','stWake','stDur','stHit','stDebt'])$(id).textContent='–';
+    for(const id of['stBedR','stWakeR','stDurR','stHitR','stDebtR'])$(id).textContent='No nights logged in this period';
+    $('stDebtT').className='tile';$('stDebtW').textContent='sleep debt';
+    v.textContent='';
+    $('stBars').innerHTML='<p class="empty">Log some nights to see your stats.</p>';return;
+  }
+  const beds=nights.map(n=>n.bed),wakes=nights.map(n=>n.wake),durs=nights.map(n=>n.mins);
+  const aB=avg(beds),aW=avg(wakes);
+  $('stBed').textContent=tm(aB);$('stBedR').textContent=`Earliest ${tm(Math.min(...beds))} · latest ${tm(Math.max(...beds))}`;
+  $('stWake').textContent=tm(aW);$('stWakeR').textContent=`Earliest ${tm(Math.min(...wakes))} · latest ${tm(Math.max(...wakes))}`;
+  const aD=avg(durs),j=judge(aD);
+  $('stDur').textContent=fmtDur(aD);
+  $('stDurR').textContent=`Shortest ${fmtDur(Math.min(...durs))} · longest ${fmtDur(Math.max(...durs))}`;
+  dt.classList.add(j.cls);v.classList.add(j.cls);v.textContent='Average: '+j.text;
+  const hits=nights.filter(n=>judge(n.mins,n.tgt).cls==='ok').length;
+  $('stHit').textContent=`${hits} / ${nights.length}`;
+  const under=nights.filter(n=>n.mins<n.tgt-TOL).length,over=nights.filter(n=>n.mins>n.tgt+TOL).length;
+  const rd=fmtDebt(nights.reduce((s,n)=>s+n.debt,0));
+  $('stDebt').textContent=rd.val;$('stDebtT').className='tile '+(rd.word==='sleep debt'?'no':'ok');
+  $('stDebtW').textContent=rd.word;$('stDebtR').textContent=`Over these ${nights.length} night${nights.length>1?'s':''}`;
+  $('stHitR').textContent=`${under} short · ${over} over`;
+  const pc=o=>Math.max(0,Math.min(100,o/WIN*100));
+  $('stBars').innerHTML=nights.map(n=>{
+    const st=winStart(n.date),c=judge(n.mins,n.tgt);
+    const segs=n.segs.map(r=>{const l=pc((bedDT(r)-st)/60000),rt=pc((wakeDT(r)-st)/60000);return `<div class="bar ${c.cls}" style="left:${l}%;width:${Math.max(1,rt-l)}%"></div>`}).join('');
+    return `<div class="bar-row"><span>${esc(fmtShort(toD(n.date)))}</span><div class="track">${segs}<div class="avgline b" style="left:${pc(aB)}%"></div><div class="avgline" style="left:${pc(aW)}%"></div></div><span class="dur ${c.cls}" title="${esc(c.text)}">${fmtDur(n.mins)}<span class="tgline">${esc(c.short)}</span></span></div>`;
+  }).join('');
+}
+function route(){
+  const stats=location.hash==='#stats';
+  $('pStats').hidden=!stats;$('pLog').hidden=stats;$('pRecs').hidden=stats;
+  $('tStats').classList.toggle('on',stats);$('tLog').classList.toggle('on',!stats);
+  if(stats){$('tStats').setAttribute('aria-current','page');$('tLog').removeAttribute('aria-current')}else{$('tLog').setAttribute('aria-current','page');$('tStats').removeAttribute('aria-current')}
+}
+window.addEventListener('hashchange',route);
+$('seg').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;range=Number(b.dataset.n);for(const x of $('seg').children)x.setAttribute('aria-pressed',x===b);renderStats()});
+
+function refresh(){render();drawCal();drawSlider()}
+
+// --- storage: private db per person, localStorage fallback ---
+const LS='sleeplog.v1';
+const local={
+  load(){try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){return[]}},
+  save(){try{localStorage.setItem(LS,JSON.stringify(recs))}catch(e){}},
+  async put(r){const i=recs.findIndex(x=>x.id===r.id);i>=0?recs[i]=r:recs.push(r);this.save();refresh()},
+  async del(id){recs=recs.filter(x=>x.id!==id);this.save();refresh()}
+};
+async function initStore(){
+  let done=false;
+  const timer=setTimeout(()=>{if(!done){done=true;useLocal('Saved in this browser only (cloud storage unavailable).')}},10000);
+  try{
+    const db=await claude.use('db');const user=await claude.use('user');
+    if(done)return;
+    if(!db||!user)throw 0;
+    const uid=await user.id();if(!uid)throw 0;
+    const base='data/users/'+uid;
+    store={async put(r){await db.doc(base+'/'+r.id).set(r)},async del(id){await db.doc(base+'/'+id).delete()}};
+    const tDoc=db.doc(base+'/lists/settings/target');
+    saveTarget=(t,l)=>tDoc.set({minutes:t,legacy:l}).catch(()=>{});
+    tDoc.onSnapshot(s=>{if(!s.exists)return;const d=s.data();let ch=false;if(okT(d.minutes)&&d.minutes!==target){target=d.minutes;ch=true}if(okT(d.legacy)&&d.legacy!==legacy){legacy=d.legacy;ch=true}if(ch)render()},()=>{});
+    db.collection(base).onSnapshot(snap=>{
+      if(!done){done=true;clearTimeout(timer)}
+      recs=snap.docs.map(d=>({...d.data()}));
+      $('status').textContent='Records are saved to your account and private to you.';
+      refresh();
+    },()=>{if(!done){done=true;clearTimeout(timer);useLocal('Saved in this browser only (cloud storage unavailable).')}});
+  }catch(e){if(!done){done=true;clearTimeout(timer);useLocal('Saved in this browser only (sign in to keep records across devices).')}}
+}
+function useLocal(msg){store=local;recs=local.load();$('status').textContent=msg;refresh()}
+
+// --- events ---
+$('cPrev').addEventListener('click',()=>{calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);drawCal()});
+$('cNext').addEventListener('click',()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);drawCal()});
+$('cDays').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(b&&!b.disabled)pickDay(b.dataset.day)});
+
+const track=$('strack');let drag=null;
+const offAt=x=>{const r=track.getBoundingClientRect();return Math.max(0,Math.min(1,(x-r.left)/r.width))*WIN};
+track.addEventListener('pointerdown',e=>{
+  const o=offAt(e.clientX);
+  drag=e.target.id==='kBed'?'bed':e.target.id==='kWake'?'wake':(Math.abs(o-bedOff)<Math.abs(o-wakeOff)?'bed':'wake');
+  track.setPointerCapture(e.pointerId);setOff(drag,o);$(drag==='bed'?'kBed':'kWake').focus({preventScroll:true});e.preventDefault();
+});
+track.addEventListener('pointermove',e=>{if(drag)setOff(drag,offAt(e.clientX))});
+const endDrag=()=>{drag=null};
+track.addEventListener('pointerup',endDrag);track.addEventListener('pointercancel',endDrag);
+for(const[id,k]of[['kBed','bed'],['kWake','wake']]){
+  $(id).addEventListener('keydown',e=>{
+    const d={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(!d)return;
+    e.preventDefault();setOff(k,(k==='bed'?bedOff:wakeOff)+d*(e.shiftKey?30:STEP));
+  });
+}
+document.querySelector('.tcards').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;setOff(k,(k==='bed'?bedOff:wakeOff)+Number(b.dataset.s))});
+
+$('cancel').addEventListener('click',resetForm);
+$('q').addEventListener('input',render);
+
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const v=formVals();
+  if(overlapping(v)){updCalc();toast('That overlaps another entry');return}
+  if(!store){toast('Still loading, try again in a moment');return}
+  const now=Date.now(),old=editId&&recs.find(x=>x.id===editId);
+  const r={...v,id:editId||('n'+now.toString(36)+Math.random().toString(36).slice(2,6)),created:old?old.created:now,updated:now,target};
+  $('save').disabled=true;
+  try{await store.put(r);toast(old?'Night updated':'Night saved');resetForm()}
+  catch(err){toast('Could not save. Try again.');$('save').disabled=false}
+});
+
+let pendingDel=null;
+$('list').addEventListener('click',e=>{
+  const ed=e.target.closest('[data-e]'),dl=e.target.closest('[data-d]');
+  if(ed)startEdit(ed.dataset.e);
+  if(dl){const r=recs.find(x=>x.id===dl.dataset.d);if(!r)return;pendingDel=r.id;$('mTxt').textContent='Delete the night of '+fmtDate(r.date)+'?';$('modal').hidden=false;$('mNo').focus()}
+});
+$('mNo').addEventListener('click',()=>{$('modal').hidden=true;pendingDel=null});
+$('mYes').addEventListener('click',async()=>{
+  $('modal').hidden=true;if(!pendingDel||!store)return;
+  const id=pendingDel;pendingDel=null;
+  try{if(editId===id)resetForm();await store.del(id);toast('Night deleted')}catch(err){toast('Could not delete')}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modal').hidden){$('modal').hidden=true;pendingDel=null}});
+
+route();resetForm();initStore();
+}
+</script>
+</body>
+</html>
