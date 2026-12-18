@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tempo Timer</title>
+<meta name="claude:search" content="A rep tempo timer for lifting. You set seconds for way down, pause and way up, press Start, and it counts down each phase in a loop until you press Stop. A vertical track shows the bar travelling down, holding, and rising. Similar to a gym tempo or time-under-tension metronome.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&display=swap">
+<style>
+:root{
+  --bg:#EDF0F3; --panel:#FFFFFF; --ink:#14202B; --muted:#5C6B78; --line:#CBD3DA;
+  --down:#C9780A; --pause:#4A5A68; --up:#0E8F80; --idle:#9AA7B2;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F1720; --panel:#17222D; --ink:#EEF2F5; --muted:#8FA0AE; --line:#2A3947;
+    --down:#F2A541; --pause:#C9D2DA; --up:#4FD6C2; --idle:#4B5B69;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0F1720; --panel:#17222D; --ink:#EEF2F5; --muted:#8FA0AE; --line:#2A3947;
+  --down:#F2A541; --pause:#C9D2DA; --up:#4FD6C2; --idle:#4B5B69;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;min-height:100vh;display:flex;justify-content:center}
+main{width:100%;max-width:520px;padding:20px 20px 28px;display:flex;flex-direction:column;gap:20px}
+.stage{display:grid;grid-template-columns:64px 1fr;gap:20px;min-height:340px}
+.track{position:relative;background:var(--panel);border:2px solid var(--line);border-radius:6px}
+.rail{position:absolute;left:50%;top:14px;bottom:14px;width:4px;margin-left:-2px;background:var(--line)}
+.bar{position:absolute;left:6px;right:6px;height:14px;border-radius:3px;background:var(--idle);top:6px;transition:background .2s}
+.readout{display:flex;flex-direction:column;justify-content:space-between;padding:4px 0}
+.phase{font-size:44px;font-weight:700;line-height:1;margin:0;color:var(--idle);transition:color .2s}
+.count{font-size:min(30vw,160px);font-weight:800;line-height:.85;font-variant-numeric:tabular-nums;margin:0}
+.reps{font-size:26px;color:var(--muted);margin:0}
+.reps b{color:var(--ink);font-weight:700}
+.countrow{display:flex;align-items:center;gap:16px}
+.arrow{flex:1;min-width:0;display:grid;place-items:center;overflow:hidden;height:150px}
+.arrow[data-dir=""]{display:none}
+.arrow svg{display:none;width:clamp(72px,24vw,130px);height:clamp(72px,24vw,130px);fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.arrow[data-dir=down] .a-down{display:block;color:var(--down);animation:nudgeDown .9s ease-in-out infinite}
+.arrow[data-dir=up] .a-up{display:block;color:var(--up);animation:nudgeUp .9s ease-in-out infinite}
+.arrow[data-dir=pause] .a-pause{display:block;color:var(--pause);animation:holdPulse 1.2s ease-in-out infinite}
+@keyframes nudgeDown{0%,100%{transform:translateY(-12px)}50%{transform:translateY(12px)}}
+@keyframes nudgeUp{0%,100%{transform:translateY(12px)}50%{transform:translateY(-12px)}}
+@keyframes holdPulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.arrow svg{animation:none!important}}
+.done{flex:1;min-width:0;margin:0;font-size:24px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+.done[hidden]{display:none}
+.done .big{font-size:clamp(24px,7vw,34px);line-height:1;font-weight:800;color:var(--up)}
+.done b{color:var(--ink);font-weight:700}
+.stage[data-phase=done] .phase,.stage[data-phase=done] .count{color:var(--up)}
+.stage[data-phase=done] .bar{background:var(--up)}
+@keyframes flash{50%{opacity:.1}}
+.count.flash{animation:flash .7s ease-in-out 7}
+@media (prefers-reduced-motion:reduce){.count.flash{animation:none}}
+.stage[data-phase=down] .phase{color:var(--down)} .stage[data-phase=down] .bar{background:var(--down)}
+.stage[data-phase=pause] .phase{color:var(--pause)} .stage[data-phase=pause] .bar{background:var(--pause)}
+.stage[data-phase=up] .phase{color:var(--up)} .stage[data-phase=up] .bar{background:var(--up)}
+.stage[data-phase=ready] .phase{color:var(--ink)} .stage[data-phase=ready] .bar{background:var(--muted)}
+.fields{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.field{background:var(--panel);border:2px solid var(--line);border-radius:6px;padding:10px 8px 8px;text-align:center}
+.field label{display:block;font-size:20px;font-weight:700;color:var(--muted)}
+.field .row{display:flex;align-items:center;justify-content:center;gap:6px}
+.field input{width:68px;border:0;background:transparent;color:var(--ink);font:800 34px "Barlow Condensed","Arial Narrow",Arial,sans-serif;text-align:center;padding:0;-moz-appearance:textfield}
+.field input::-webkit-outer-spin-button,.field input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.field small{display:block;font-size:16px;color:var(--muted)}
+.step{width:28px;height:36px;border:0;border-radius:4px;background:var(--bg);color:var(--ink);font:700 22px/1 "Barlow Condensed",Arial,sans-serif;cursor:pointer}
+.field[data-k=down]{border-top-color:var(--down)} .field[data-k=pause],.field[data-k=pause2]{border-top-color:var(--pause)} .field[data-k=up]{border-top-color:var(--up)}
+.field[data-k]{border-top-width:5px}
+.field[data-k=ready],.field[data-k=target]{border-top-color:var(--muted)}
+.field[data-k=ready]{grid-area:4/1}
+.field[data-k=target]{grid-area:4/2}
+.actions{display:flex;gap:10px}
+#go{flex:1;height:68px;border:0;border-radius:6px;font:800 32px "Barlow Condensed","Arial Narrow",Arial,sans-serif;cursor:pointer;background:var(--up);color:#06201C}
+#go.running{background:var(--down);color:#241400}
+.secondary{display:flex;gap:10px}
+.pair{display:contents}
+.field[data-k=down]{grid-area:1/1}
+.field[data-k=pause]{grid-area:1/2}
+.field[data-k=up]{grid-area:3/1}
+.field[data-k=pause2]{grid-area:3/2}
+#sync,.syncb{grid-area:2/1/3/3;justify-self:center;align-self:center;margin:-22px 0;position:relative;z-index:1;box-shadow:0 0 0 4px var(--bg);width:44px;height:44px;padding:0;border-radius:50%;border:2px solid var(--line);background:var(--panel);color:var(--muted);display:grid;place-items:center;cursor:pointer}
+#sync svg,.syncb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s}
+#sync[aria-pressed=true],.syncb[aria-pressed=true]{background:linear-gradient(135deg,var(--down),var(--up));border-color:transparent;color:#0B1218;box-shadow:0 0 0 4px var(--bg),0 0 22px 3px var(--up),0 0 12px 1px var(--down)}
+#sync[aria-pressed=true] svg,.syncb[aria-pressed=true] svg{animation:spin 3s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.fields[data-sync=on] .field:not([data-k=ready]):not([data-k=target]),.wfields[data-sync=on] .field:not([data-k=ready]):not([data-k=target]){border-inline-color:var(--up);border-bottom-color:var(--up);box-shadow:0 0 14px -3px var(--up)}
+@media (prefers-reduced-motion:reduce){#sync svg,.syncb svg{animation:none!important}}
+
+.sec{flex:1;height:52px;border:2px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:700 20px "Barlow Condensed",Arial,sans-serif;cursor:pointer}
+.volume{display:flex;align-items:center;gap:12px;background:var(--panel);border:2px solid var(--line);border-radius:6px;padding:8px 10px 8px 14px}
+.volume label{font-size:22px;font-weight:700;color:var(--muted)}
+.volume input[type=range]{flex:1;min-width:0;height:32px;accent-color:var(--up);cursor:pointer}
+.volume output{font:800 26px "Barlow Condensed","Arial Narrow",Arial,sans-serif;min-width:58px;text-align:right;font-variant-numeric:tabular-nums}
+.volume .test{height:40px;padding:0 14px;border:2px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:700 20px "Barlow Condensed",Arial,sans-serif;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.note{margin:0;color:var(--muted);font-size:18px;text-align:center}
+.topbar{display:flex;align-items:center;gap:12px;min-height:48px;margin-bottom:-6px}
+.banner{flex:1;min-width:0;margin:0;font-size:22px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.banner b{color:var(--ink)}
+.gear{width:48px;height:48px;flex:none;border:2px solid var(--line);border-radius:50%;background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+.gear svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wnav{display:grid;grid-template-columns:1fr 1.25fr 1fr;row-gap:8px;gap:10px;margin-bottom:-6px}
+.wnav[hidden]{display:none}
+.wnav button{white-space:nowrap;height:54px;border-radius:6px;font:800 22px "Barlow Condensed","Arial Narrow",Arial,sans-serif;cursor:pointer}
+#prev{border:2px solid var(--line);background:var(--panel);color:var(--ink)}
+.wnav[data-mode=plain]{grid-template-columns:1fr}
+.wnav[data-mode=plain] #prev,.wnav[data-mode=plain] #skip,.wnav[data-mode=plain] #early{display:none}
+.wnav button:disabled{opacity:.4;cursor:default}
+#pauseBtn{border:2px solid var(--line);background:var(--panel);color:var(--ink);white-space:nowrap;padding:0 4px;font-size:21px}
+#pauseBtn[aria-pressed=true]{background:var(--up);border-color:var(--up);color:#06201C}
+.stage[data-paused=on] .arrow svg,.stage[data-paused=on] .phase{animation:none!important}
+.stage[data-paused=on] .phase{color:var(--muted)!important}
+.stage[data-paused=on] .count{opacity:.55}
+#early{grid-column:1/-1;grid-row:2;height:40px!important;border:2px solid var(--down);background:var(--panel);color:var(--ink);font-size:19px;white-space:nowrap;padding:0 4px}
+.modal{position:fixed;inset:0;background:rgba(8,14,20,.62);display:flex;align-items:flex-end;justify-content:center;z-index:10;padding:14px}
+.modal[hidden]{display:none}
+.mbox{width:100%;max-width:520px;background:var(--panel);color:var(--ink);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:12px;max-height:92vh;overflow:auto;font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif}
+.mbox h2{margin:0;font-size:32px;line-height:1.05}
+.mbody{display:flex;flex-direction:column;gap:12px}
+.mbody p{margin:0;font-size:20px;color:var(--muted)}
+.rates{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.rate{min-height:92px;border:2px solid var(--line);border-top-width:6px;border-radius:8px;background:var(--bg);color:var(--ink);font:800 36px "Barlow Condensed",Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;padding:4px 2px}
+.rate small{font-size:15px;font-weight:600;color:var(--muted);line-height:1.05;text-align:center}
+.rate[data-r="1"],.rate[data-r="2"]{border-top-color:var(--up)} .rate[data-r="3"]{border-top-color:var(--pause)} .rate[data-r="4"],.rate[data-r="5"]{border-top-color:var(--down)}
+.chgs{display:flex;flex-direction:column;gap:8px}
+.chg{display:flex;gap:10px;align-items:center;font-size:21px;background:var(--bg);border-radius:6px;padding:8px 10px}
+.chg input{width:24px;height:24px;flex:none;accent-color:var(--up)}
+.chg b{font-weight:800}
+.mbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mbtns.one{grid-template-columns:1fr}
+.mbtns.three{grid-template-columns:1fr}
+.mbtns button{min-height:54px}
+.mbtns .startw{font-size:22px;white-space:nowrap}
+.reason{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 14px;min-height:64px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:800 24px "Barlow Condensed",Arial,sans-serif;cursor:pointer}
+.reason small{font-size:17px;font-weight:500;color:var(--muted)}
+.toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:8px;font:700 21px "Barlow Condensed",Arial,sans-serif;z-index:11;max-width:92vw;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+.toast[hidden]{display:none}
+#skip{border:0;background:var(--ink);color:var(--bg)}
+.skip{width:110px;height:68px;border:2px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:800 26px "Barlow Condensed","Arial Narrow",Arial,sans-serif;cursor:pointer}
+.skip[hidden]{display:none}
+.view[data-wk=on] .presets,.view[data-wk=on] .fields,.view[data-wk=on] #order{opacity:.35;pointer-events:none}
+.stage[data-phase=rest] .phase{color:var(--pause)} .stage[data-phase=rest] .bar{background:var(--pause)}
+.whead{display:flex;align-items:center;gap:10px;width:100%;padding:0;border:0;background:none;color:var(--ink);text-align:left;cursor:pointer;font:800 30px "Barlow Condensed",Arial,sans-serif}
+.whead .wt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.whead .chev{width:40px;height:40px;flex:none;display:grid;place-items:center;border:2px solid var(--line);border-radius:50%;font-size:20px;color:var(--muted)}
+.whead.small{font-size:20px;color:var(--muted);margin-bottom:-4px}
+.wsteps{margin:0;font-size:18px;color:var(--ink);line-height:1.25}
+.wclosed .startw{height:50px;font-size:24px}
+.savew{height:52px;border:2px solid var(--up);border-radius:6px;background:var(--panel);color:var(--ink);font:800 23px "Barlow Condensed",Arial,sans-serif;cursor:pointer}
+.wlist{display:flex;flex-direction:column;gap:16px}
+.wtop{display:flex;gap:8px;align-items:center}
+.wname{flex:1;min-width:0;font:800 28px "Barlow Condensed",Arial,sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:6px;padding:4px 10px}
+.mini{height:44px;padding:0 12px;border:2px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:700 19px "Barlow Condensed",Arial,sans-serif;cursor:pointer;white-space:nowrap}
+.mini.danger{color:#C0392B;border-color:currentColor}
+.lapsrow{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700}
+.lapsrow .field{flex:none;padding:4px 8px;border-top-width:2px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.steps details{border:2px solid var(--line);border-left-width:6px;border-radius:6px;background:var(--bg)}
+.steps details[data-type=rest]{border-left-color:var(--pause)}
+.steps details[data-type=ex]{border-left-color:var(--up)}
+.steps summary{list-style:none;display:grid;grid-template-columns:auto auto 1fr auto;column-gap:10px;row-gap:0;align-items:center;padding:8px 12px;cursor:pointer}
+.steps summary .grip,.steps summary .num,.steps summary::after{grid-row:1/3}
+.steps summary .nm{grid-column:3;grid-row:1}
+.steps summary small{grid-column:3;grid-row:2;text-align:left!important;line-height:1.1}
+.steps summary::-webkit-details-marker{display:none}
+.grip{touch-action:none;cursor:grab;font-size:26px;line-height:1;color:var(--muted);padding:8px 6px;margin:-8px 0 -8px -6px;user-select:none;-webkit-user-select:none}
+.steps li.dragging{position:relative;z-index:2}
+.steps li.dragging details{box-shadow:0 10px 28px rgba(0,0,0,.28);border-color:var(--ink);transform:scale(1.02)}
+body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:grabbing}
+.steps summary .num{font-size:18px;color:var(--muted);min-width:18px}
+.steps summary .nm{flex:1;min-width:0;font-size:23px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.steps summary small{font-size:17px;color:var(--muted);text-align:right}
+.steps summary::after{content:"▾";color:var(--muted);font-size:18px;transition:transform .2s}
+.steps details[open] summary::after{transform:rotate(180deg)}
+.sbody{padding:0 12px 12px;display:flex;flex-direction:column;gap:10px}
+.sbody .wname{font-size:22px;background:var(--panel)}
+.wfields{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.wfields .field{padding:8px 4px 6px}
+.wfields .field label{font-size:18px}
+.wfields .field input{width:56px;font-size:30px}
+.srow{display:flex;gap:8px;flex-wrap:wrap}
+.srow .mini{flex:1}
+.mini.side.on{background:var(--up);border-color:var(--up);color:#06201C}
+.sidefirst{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:4px}
+.sidefirst .mini{width:100%;font-size:22px}
+.srow select{flex:1;min-width:0;height:44px;font:600 18px "Barlow Condensed",Arial,sans-serif;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:6px;padding:0 6px}
+.addrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.addrow .mini{height:50px;font-size:21px}
+.startw{height:58px;border:0;border-radius:6px;background:var(--up);color:#06201C;font:800 26px "Barlow Condensed",Arial,sans-serif;cursor:pointer}
+.addw{height:56px;border:2px dashed var(--line);border-radius:6px;background:transparent;color:var(--ink);font:700 23px "Barlow Condensed",Arial,sans-serif;cursor:pointer}
+.view{display:flex;flex-direction:column;gap:20px}
+.view[hidden]{display:none}
+.presets{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pbtn{min-height:58px;border:2px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:700 20px/1.05 "Barlow Condensed","Arial Narrow",Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 4px;cursor:pointer;min-width:0}
+.pbtn span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pbtn small{white-space:nowrap;font-size:16px;font-weight:500;color:var(--muted)}
+.pbtn:disabled{opacity:.45;cursor:default}
+.pbtn.loaded{border-color:var(--up);box-shadow:inset 0 0 0 2px var(--up)}
+.shead{display:flex;align-items:center;gap:14px}
+.shead h1{margin:0;font-size:42px;font-weight:800;line-height:1}
+.back{height:48px;padding:0 16px;border:2px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:700 22px "Barlow Condensed",Arial,sans-serif;cursor:pointer}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.card h2{margin:0;font-size:28px;font-weight:700}
+.hint{margin:0;color:var(--muted);font-size:18px}
+.card .volume{border:0;padding:0;background:none}
+.previews{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.prev{min-height:66px;border:0;border-radius:6px;font:700 22px/1.05 "Barlow Condensed",Arial,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#0B1218}
+.prev small{font-size:16px;font-weight:500;opacity:.85}
+.prev[data-k=down]{background:var(--down)} .prev[data-k=up]{background:var(--up)} .prev[data-k=pause]{background:var(--pause);color:var(--panel)}
+.vopt{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:700;cursor:pointer}
+.vbox{display:flex;flex-direction:column;gap:10px}
+.vbox[hidden]{display:none}
+.vsel{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:700}
+.vsel select{flex:1;min-width:0;height:44px;font:600 19px "Barlow Condensed",Arial,sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:6px;padding:0 8px}
+.vopt input{width:24px;height:24px;accent-color:var(--up)}
+.styles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.style{height:50px;border:2px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:700 21px "Barlow Condensed",Arial,sans-serif;cursor:pointer}
+.style[aria-pressed=true]{border-color:var(--up);background:var(--up);color:#06201C}
+.slot{border:2px solid var(--line);border-radius:6px;padding:10px;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;background:var(--bg)}
+.slot input{min-width:0;font:700 22px "Barlow Condensed",Arial,sans-serif;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:4px;padding:6px 8px}
+.slot .sum{grid-column:1/-1;margin:0;color:var(--muted);font-size:18px}
+.slot .save{height:44px;padding:0 14px;border:0;border-radius:6px;background:var(--up);color:#06201C;font:800 20px "Barlow Condensed",Arial,sans-serif;cursor:pointer;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+ <div class="view" id="home">
+  <div class="topbar"><p class="banner" id="banner"></p>
+    <button id="openSettings" class="gear" type="button" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+  <div class="wnav" id="wnav" hidden>
+    <button id="prev" type="button" aria-label="Go back to the previous step">‹ Prev</button>
+    <button id="pauseBtn" type="button" aria-pressed="false">❚❚ Pause</button>
+    <button id="early" type="button">Finish early</button>
+    <button id="skip" type="button" aria-label="Skip to the next step">Next ›</button>
+  </div>
+  <section class="stage" id="stage" data-phase="idle" aria-live="off">
+    <div class="track" aria-hidden="true"><div class="rail"></div><div class="bar" id="bar"></div></div>
+    <div class="readout">
+      <p class="phase" id="phase">Ready</p>
+      <div class="countrow"><p class="count" id="count">0</p>
+        <div class="arrow" id="arrow" data-dir="" aria-hidden="true"><svg class="a-down" viewBox="0 0 24 24"><path d="M12 3v16M5 13l7 7 7-7"/></svg><svg class="a-up" viewBox="0 0 24 24"><path d="M12 21V5M5 11l7-7 7 7"/></svg><svg class="a-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></div>
+        <p class="done" id="done" hidden><span class="big" id="doneBig">Reps complete</span><span>Total time <b id="total"></b></span></p></div>
+      <p class="reps"><span id="repsLbl">Reps</span> <b id="reps">0</b></p>
+      
+    </div>
+  </section>
+
+  <div class="presets" id="presetBtns" aria-label="Load a preset"></div>
+
+  <section class="fields" aria-label="Phase durations in seconds">
+    <div class="pair">
+    <div class="field" data-k="down"><label for="down">Way down</label>
+      <div class="row"><button class="step" data-t="down" data-d="-1" aria-label="Decrease way down">−</button><input id="down" type="number" min="0.25" step="0.25" inputmode="decimal" value="3"><button class="step" data-t="down" data-d="1" aria-label="Increase way down">+</button></div><small>seconds</small></div>
+    <button id="sync" type="button" aria-pressed="false" aria-label="Sync way down with way up, and pause 1 with pause 2" title="Sync way down with way up, and pause 1 with pause 2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
+    <div class="field" data-k="up"><label for="up">Way up</label>
+      <div class="row"><button class="step" data-t="up" data-d="-1" aria-label="Decrease way up">−</button><input id="up" type="number" min="0.25" step="0.25" inputmode="decimal" value="2"><button class="step" data-t="up" data-d="1" aria-label="Increase way up">+</button></div><small>seconds</small></div>
+    </div>
+    <div class="field" data-k="pause"><label for="pause">Pause 1</label>
+      <div class="row"><button class="step" data-t="pause" data-d="-1" aria-label="Decrease pause">−</button><input id="pause" type="number" min="0" step="0.25" inputmode="decimal" value="1"><button class="step" data-t="pause" data-d="1" aria-label="Increase pause">+</button></div><small>seconds</small></div>
+    <div class="field" data-k="pause2"><label for="pause2">Pause 2</label>
+      <div class="row"><button class="step" data-t="pause2" data-d="-1" aria-label="Decrease second pause">−</button><input id="pause2" type="number" min="0" step="0.25" inputmode="decimal" value="1"><button class="step" data-t="pause2" data-d="1" aria-label="Increase second pause">+</button></div><small>seconds</small></div>
+    <div class="field" data-k="ready"><label for="ready">Get ready</label>
+      <div class="row"><button class="step" data-t="ready" data-d="-1" aria-label="Decrease get ready">−</button><input id="ready" type="number" min="0" step="1" inputmode="decimal" value="5"><button class="step" data-t="ready" data-d="1" aria-label="Increase get ready">+</button></div><small>seconds before the first rep</small></div>
+    <div class="field" data-k="target"><label for="target">Rep target</label>
+      <div class="row"><button class="step" data-t="target" data-d="-1" aria-label="Decrease rep target">−</button><input id="target" type="number" min="0" step="1" inputmode="numeric" value="0"><button class="step" data-t="target" data-d="1" aria-label="Increase rep target">+</button></div><small>reps (0 = no limit)</small></div>
+  </section>
+
+  <div class="actions">
+    <button id="go">Start</button>
+    </div>
+  <div class="secondary">
+    <button class="sec" id="resetReps">Reset</button>
+    <button class="sec" id="order" aria-label="Reverse order of way down and way up">Down → Up</button>
+    
+    <button class="sec" id="mute" aria-pressed="false">Sound on</button>
+    <button class="sec" id="openWorkouts">Workout</button>
+  </div>
+  <p class="note">Set a pause to 0 to skip it. Changes apply on the next rep. Tap Workout to build a plan with rest and work sets. Order: way down, pause 1, way up, pause 2. Get ready runs once after Start. Reset clears reps and restores the default times.</p>
+ </div>
+
+ <div class="view" id="workouts" hidden>
+  <div class="shead"><button class="back" id="closeWorkouts" type="button">← Back</button><h1>Workouts</h1></div>
+  <p class="hint">Build a plan of rest and work sets. Each work set has its own times, get ready and rep target. Laps repeat the whole plan. Tap a workout to open it and a step to edit it. Drag ⠿ to change the order. Changes are saved on this device as you go; Save workout confirms and folds it up.</p>
+  <div id="wlist" class="wlist"></div>
+  <button class="addw" id="addWorkout" type="button">+ New workout</button>
+ </div>
+
+ <div class="view" id="settings" hidden>
+  <div class="shead"><button class="back" id="closeSettings" type="button">← Back</button><h1>Settings</h1></div>
+
+  <section class="card" aria-labelledby="sndH">
+    <h2 id="sndH">Sound</h2>
+    <div class="volume">
+      <label for="vol">Volume</label>
+      <input id="vol" type="range" min="0" max="100" step="5" value="100" aria-describedby="volOut">
+      <output id="volOut" for="vol">100%</output>
+    </div>
+    <p class="hint">Sound style</p>
+    <div class="styles" role="group" aria-label="Sound style">
+      <button class="style" type="button" data-s="chime" aria-pressed="true">Chime</button>
+      <button class="style" type="button" data-s="beep" aria-pressed="false">Beep</button>
+      <button class="style" type="button" data-s="wood" aria-pressed="false">Wood</button>
+      <button class="style" type="button" data-s="voice" aria-pressed="false">Voice</button>
+    </div>
+    <div id="voiceOpt" class="vbox" hidden>
+      <label class="vsel"><span>Voice</span><select id="voiceSel" aria-label="Voice"></select></label>
+      <label class="vopt"><input type="checkbox" id="voiceTone" checked> Play a beep with each word (louder)</label>
+    </div>
+    <p class="hint">Each phase sounds different in every style. Tap to hear it.</p>
+    <div class="previews">
+      <button class="prev" type="button" data-k="down">Way down<small>low / falling</small></button>
+      <button class="prev" type="button" data-k="pause">Pause<small>soft / double</small></button>
+      <button class="prev" type="button" data-k="up">Way up<small>high / rising</small></button>
+    </div>
+    <p class="hint">Chime, Beep and Wood use pitch: low for way down, high for way up, a light double sound for pause. Voice says “Down”, “Hold” and “Up”. Its loudness is set by your device, not this page: turn up your media volume, and keep the beep on if it’s still hard to hear. On iPhone, turn off the silent switch or no sound will play.</p>
+  </section>
+
+  <section class="card" aria-labelledby="preH">
+    <h2 id="preH">Presets</h2>
+    <p class="hint">Save preset stores the way down, pause, way up and pause 2 times, the get ready time, the rep target and the order currently set on the timer screen. Load a preset from the buttons on the timer screen.</p>
+    <div id="slots" style="display:flex;flex-direction:column;gap:10px"></div>
+  </section>
+ </div>
+</main>
+<div class="modal" id="modal" hidden><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mTitle"><h2 id="mTitle"></h2><div id="mBody" class="mbody"></div></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var inputs={down:$('down'),pause:$('pause'),up:$('up'),pause2:$('pause2'),ready:$('ready'),target:$('target')};
+  var labels={down:'Way down',pause:'Pause',up:'Way up',pause2:'Pause',ready:'Get ready',rest:'Rest'};
+  var stage=$('stage'),arrowEl=$('arrow'),bar=$('bar'),phaseEl=$('phase'),countEl=$('count'),repsEl=$('reps'),go=$('go'),muteBtn=$('mute');
+  var vnInit='',vtInit=true,styleInit='chime',volEl=$('vol'),volOut=$('volOut'),vol=100,shaper=null;
+  var running=false,muted=false,rev=false,runRev=false,sync=false,runTarget=0,repsStartT=0,order=[],idx=0,startT=0,reps=0,raf=0,ac=null,cur=null;
+
+  try{
+    var s=JSON.parse(localStorage.getItem('tempo-settings')||'null');
+    if(s){['down','pause','up','pause2','ready','target'].forEach(function(k){if(typeof s[k]==='number')inputs[k].value=s[k]});muted=!!s.muted;if(typeof s.vol==='number')vol=Math.max(0,Math.min(100,s.vol));if(['chime','beep','wood','voice'].indexOf(s.style)>=0)styleInit=s.style;if(s.voiceTone===false)vtInit=false;if(typeof s.voiceName==='string')vnInit=s.voiceName;rev=!!s.rev;sync=!!s.sync;if(sync)applySync()}
+  }catch(e){}
+  function save(){try{localStorage.setItem('tempo-settings',JSON.stringify({down:val('down'),pause:val('pause'),up:val('up'),pause2:val('pause2'),ready:val('ready'),target:Math.floor(val('target')),muted:muted,vol:vol,style:style,voiceTone:voiceTone,voiceName:voiceName,rev:rev,sync:sync}))}catch(e){}}
+  function val(k){var v=parseFloat(inputs[k].value);if(isNaN(v)||v<0)v=0;if(k!=='pause'&&k!=='pause2'&&k!=='ready'&&k!=='target'&&v<0.25)v=0.25;return v}
+  function setMute(){muteBtn.textContent=muted?'Sound off':'Sound on';muteBtn.setAttribute('aria-pressed',String(muted))}
+  var orderBtn=$('order'),resetBtn=$('resetReps'),syncBtn=$('sync');
+  function setSync(){syncBtn.setAttribute('aria-pressed',String(sync));document.querySelector('.fields').dataset.sync=sync?'on':'off'}
+  var pairOf={down:'up',up:'down',pause:'pause2',pause2:'pause'};
+  function mirror(k){if(sync&&pairOf[k])inputs[pairOf[k]].value=inputs[k].value}
+  function applySync(){inputs.up.value=inputs.down.value;inputs.pause2.value=inputs.pause.value}
+  var repsLbl=$('repsLbl'),doneEl=$('done'),totalEl=$('total');
+  function fmt(ms){var s=Math.round(ms/1000),m=Math.floor(s/60);return m?m+'m '+(s%60)+'s':s+'s'}
+  function toggle(){
+    if(!running){start();return}
+    if(wk){stop();return}
+    if(runTarget===0&&reps>0&&repsStartT>0){finish(performance.now())}else{stop()}
+  }
+  function updateReps(){
+    if(wk&&running){
+      var st=curStep();
+      if(st.type==='rest'){var nx=wk.plan[wk.pos+1];repsLbl.textContent='Next';repsEl.textContent=nx?nx.step.name:'Finish'}
+      else if(runTarget>0){repsLbl.textContent='Reps left';repsEl.textContent=Math.max(0,runTarget-reps)}
+      else{repsLbl.textContent='Reps';repsEl.textContent=reps}
+      return;
+    }
+    var t=running?runTarget:Math.floor(val('target'));
+    repsLbl.textContent=t>0?'Reps left':'Reps';
+    repsEl.textContent=t>0?Math.max(0,t-reps):reps;
+    if(typeof markLoaded==='function'&&btnWrap)markLoaded();
+  }
+  function finish(endT){
+    var was=wk;running=false;cancelAnimationFrame(raf);wk=null;
+    runUI(false);updateBanner();
+    if(was)banner.textContent=was.early?was.w.name+' · finished early in lap '+was.plan[was.pos].lap:was.w.name+' · '+was.w.laps+(was.w.laps>1?' laps':' lap')+' done';
+    doneBig.textContent=was?(was.early?'Finished early':'Workout complete'):'Reps complete';
+    arrowEl.dataset.dir='';stage.dataset.phase='done';phaseEl.textContent='Well done!';countEl.textContent=String(was?was.totalReps:reps);bar.style.top=idleTop()+'px';totalEl.textContent=fmt(endT-repsStartT);doneEl.hidden=false;countEl.classList.remove('flash');void countEl.offsetWidth;countEl.classList.add('flash');
+    updateReps();if(was){repsLbl.textContent='Total reps';repsEl.textContent=was.totalReps}beep('done');
+    if(was)setTimeout(function(){afterWorkout(was)},700);
+  }
+  updateReps();
+  setSync();
+  function idleTop(){return rev?stage.querySelector('.track').clientHeight-20:6}
+  function setOrder(){orderBtn.textContent=rev?'Up → Down':'Down → Up';if(!running)bar.style.top=idleTop()+'px'}
+  setOrder();
+  setMute();
+
+  var master=null,noiseBuf=null,style='chime';
+  function audio(){
+    if(!ac){
+      ac=new (window.AudioContext||window.webkitAudioContext)();
+      // Compressor + makeup gain + gentle limiter: loud, but stays clean
+      var comp=ac.createDynamicsCompressor();
+      comp.threshold.value=-20;comp.knee.value=6;comp.ratio.value=12;comp.attack.value=0.002;comp.release.value=0.15;
+      master=ac.createGain();master.gain.value=2.2;
+      shaper=ac.createWaveShaper();
+      var n=2048,c=new Float32Array(n),drive=1.6,norm=Math.tanh(drive);
+      for(var i=0;i<n;i++){var x=i*2/(n-1)-1;c[i]=Math.tanh(drive*x)/norm}
+      shaper.curve=c;shaper.oversample='4x';
+      comp.connect(master);master.connect(shaper);shaper.connect(ac.destination);
+      master.input=comp;
+      noiseBuf=ac.createBuffer(1,ac.sampleRate*0.2,ac.sampleRate);
+      var d=noiseBuf.getChannelData(0);for(var j=0;j<d.length;j++)d[j]=Math.random()*2-1;
+    }
+    if(ac.state==='suspended')ac.resume();
+    return ac;
+  }
+  function out(){return master.input}
+  // Sine partial with a fast attack and exponential decay
+  function partial(t,f,peak,decay,type){
+    var o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.value=f;
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+0.004);g.gain.exponentialRampToValueAtTime(0.0001,t+decay);
+    o.connect(g);g.connect(out());o.start(t);o.stop(t+decay+0.05);
+  }
+  // Struck chime: a few harmonics that fade at different rates
+  function bell(t,f,p,len){len=len||0.9;
+    partial(t,f,p*0.7,len);partial(t,f*2,p*0.28,len*0.55);partial(t,f*3.01,p*0.14,len*0.35);partial(t,f*4.2,p*0.07,len*0.2);
+  }
+  // Clean electronic beep, like a sports watch or interval timer
+  function blip(t,f,p,len){
+    var o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(p*0.8,t+0.006);
+    g.gain.setValueAtTime(p*0.8,t+len-0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+len);
+    o.connect(g);g.connect(out());o.start(t);o.stop(t+len+0.05);
+  }
+  // Wooden knock: short pitched body plus a filtered click
+  function knock(t,f,p){
+    var o=ac.createOscillator(),g=ac.createGain();o.type='sine';
+    o.frequency.setValueAtTime(f*1.5,t);o.frequency.exponentialRampToValueAtTime(f,t+0.02);
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(p,t+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t+0.18);
+    o.connect(g);g.connect(out());o.start(t);o.stop(t+0.25);
+    var nz=ac.createBufferSource(),bp=ac.createBiquadFilter(),ng=ac.createGain();nz.buffer=noiseBuf;
+    bp.type='bandpass';bp.frequency.value=f*3;bp.Q.value=3;
+    ng.gain.setValueAtTime(p*0.6,t);ng.gain.exponentialRampToValueAtTime(0.0001,t+0.04);
+    nz.connect(bp);bp.connect(ng);ng.connect(out());nz.start(t);nz.stop(t+0.06);
+  }
+  var SOUNDS={
+    // Chime: falling pair for down, rising pair for up, single soft ping for pause
+    chime:{down:function(t,p){bell(t,1318.5,p);bell(t+0.15,987.8,p)},up:function(t,p){bell(t,987.8,p);bell(t+0.15,1318.5,p)},
+      pause:function(t,p){bell(t,1760,p*0.7,0.5)},ready:function(t,p){bell(t,1174.7,p,1.2)},
+      tick:function(t,p){bell(t,2093,p*0.5,0.3)},rest:function(t,p){bell(t,659.3,p,1.6)},
+      done:function(t,p){[987.8,1244.5,1480,1975.5].forEach(function(f,i){bell(t+i*0.13,f,p,i===3?1.6:0.7)})}},
+    // Beep: one long low beep for down, one long high beep for up, two short blips for pause
+    beep:{down:function(t,p){blip(t,740,p,0.32)},up:function(t,p){blip(t,1480,p,0.32)},
+      pause:function(t,p){blip(t,1100,p,0.06);blip(t+0.12,1100,p,0.06)},ready:function(t,p){blip(t,1100,p,0.5)},
+      tick:function(t,p){blip(t,1000,p,0.05)},rest:function(t,p){blip(t,600,p,0.7)},
+      done:function(t,p){blip(t,1480,p,0.12);blip(t+0.2,1480,p,0.12);blip(t+0.4,1480,p,0.6)}},
+    // Wood: low knock for down, high knock for up, two quick light taps for pause
+    wood:{down:function(t,p){knock(t,420,p)},up:function(t,p){knock(t,1050,p)},
+      pause:function(t,p){knock(t,1800,p*0.6);knock(t+0.11,1800,p*0.6)},ready:function(t,p){knock(t,700,p)},
+      tick:function(t,p){knock(t,1400,p*0.5)},rest:function(t,p){knock(t,300,p);knock(t+0.3,300,p)},
+      done:function(t,p){knock(t,420,p);knock(t+0.15,700,p);knock(t+0.3,1050,p)}}
+  };
+  var WORDS={down:'Down',up:'Up',pause:'Hold',ready:'Get ready',done:'Set complete',rest:'Rest',tick:''};
+  var voiceTone=true,voicePick=null,voiceName='',voiceSel=$('voiceSel');
+  // Male English voices across Android, iPhone/Mac, Windows and Chrome
+  var MALE=[/Google UK English Male/i,/Daniel/i,/Alex\b/i,/Aaron/i,/Arthur/i,/Fred/i,/Rishi/i,/Oliver/i,/Gordon/i,
+    /Microsoft (Guy|Andrew|Christopher|Eric|Roger|Steffan|Brian|Ryan|Thomas|Davis|Tony|Jason|David|Mark|George|James|Ravi|Prabhat)/i,
+    /x-(iol|iom|tpd|gbd|rjs|gbg|end)/i,/\bmale\b/i];
+  function enVoices(){try{return speechSynthesis.getVoices().filter(function(v){return /^en/i.test(v.lang)})}catch(e){return[]}}
+  function isMale(v){return MALE.some(function(r){return r.test(v.name)})&&!/female/i.test(v.name)}
+  function pickVoice(){
+    var vs=enVoices();
+    if(voiceName){for(var j=0;j<vs.length;j++)if(vs[j].name===voiceName)return vs[j]}
+    for(var i=0;i<MALE.length;i++){for(var k=0;k<vs.length;k++)if(MALE[i].test(vs[k].name)&&!/female/i.test(vs[k].name))return vs[k]}
+    return vs[0]||null;
+  }
+  function fillVoices(){
+    var vs=enVoices();voicePick=pickVoice();voiceSel.innerHTML='';
+    var a=document.createElement('option');a.value='';a.textContent='Automatic (male)';voiceSel.appendChild(a);
+    vs.slice().sort(function(x,y){return (isMale(y)?1:0)-(isMale(x)?1:0)}).forEach(function(v){
+      var o=document.createElement('option');o.value=v.name;o.textContent=v.name+(isMale(v)?' · male':'')+' ('+v.lang+')';voiceSel.appendChild(o);
+    });
+    voiceSel.value=voiceName;if(voiceSel.value!==voiceName)voiceSel.value='';
+  }
+  voiceSel.addEventListener('change',function(){voiceName=voiceSel.value;voicePick=pickVoice();save();speak('down')});
+  try{fillVoices();speechSynthesis.onvoiceschanged=fillVoices}catch(e){}
+  function speak(k,say){
+    try{
+      var u=new SpeechSynthesisUtterance(say||WORDS[k]);u.volume=1;u.rate=1.1;u.pitch=1;u.lang='en-US';if(voicePick)u.voice=voicePick;
+      speechSynthesis.cancel();speechSynthesis.speak(u);
+    }catch(e){}
+  }
+  function beep(k,force,say){
+    if((muted&&!force)||vol<=0)return;
+    if(k==='pause2')k='pause';
+    if(style==='voice'){
+      speak(k,say);
+      if(voiceTone){try{audio();SOUNDS.beep[k](ac.currentTime+0.01,Math.max(Math.pow(vol/100,2),0.0002))}catch(e){}}
+      return;
+    }
+    try{
+      audio();
+      var t=ac.currentTime+0.01,p=Math.max(Math.pow(vol/100,2),0.0002);
+      (SOUNDS[style]||SOUNDS.chime)[k](t,p);
+    }catch(e){}
+  }
+  var styleBtns=document.querySelectorAll('.style');
+  function setStyle(){styleBtns.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.s===style))});$('voiceOpt').hidden=style!=='voice'}
+  var vtEl=$('voiceTone');vtEl.addEventListener('change',function(){voiceTone=vtEl.checked;save();beep('up',true)});
+  styleBtns.forEach(function(b){b.addEventListener('click',function(){style=b.dataset.s;setStyle();save();beep('down',true)})});
+  function setVol(){volEl.value=vol;volOut.textContent=vol+'%'}
+  setVol();style=styleInit;voiceTone=vtInit;vtEl.checked=vtInit;voiceName=vnInit;try{fillVoices()}catch(e){}setStyle();
+  volEl.addEventListener('input',function(){vol=parseInt(volEl.value,10)||0;setVol()});
+  volEl.addEventListener('change',function(){save();beep('up',true)});
+  document.querySelectorAll('.prev').forEach(function(b){b.addEventListener('click',function(){beep(b.dataset.k,true)})});
+
+  // ---- Screens ----
+  var homeView=$('home'),setView=$('settings'),wView=$('workouts'),lastOpener=null;
+  function showView(name,opener,noFocus){
+    homeView.hidden=name!=='home';setView.hidden=name!=='settings';wView.hidden=name!=='workouts';window.scrollTo(0,0);
+    if(name==='settings'){renderSlots();$('closeSettings').focus()}
+    else if(name==='workouts'){renderWorkouts();$('closeWorkouts').focus()}
+    else{if(!running)bar.style.top=idleTop()+'px';if(lastOpener&&!noFocus)lastOpener.focus({preventScroll:true})}
+    if(opener)lastOpener=opener;
+  }
+  $('openSettings').addEventListener('click',function(){showView('settings',this)});
+  $('closeSettings').addEventListener('click',function(){showView('home')});
+  $('openWorkouts').addEventListener('click',function(){showView('workouts',this)});
+  $('closeWorkouts').addEventListener('click',function(){showView('home')});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&homeView.hidden)showView('home')});
+
+  // ---- Presets ----
+  var presets=[null,null,null];
+  try{var ps=JSON.parse(localStorage.getItem('tempo-presets')||'null');if(Array.isArray(ps))for(var i=0;i<3;i++)presets[i]=ps[i]&&typeof ps[i].down==='number'?ps[i]:null}catch(e){}
+  function savePresets(){try{localStorage.setItem('tempo-presets',JSON.stringify(presets))}catch(e){}}
+  var KEYS=['down','pause','up','pause2','ready','target'];
+  function current(){var c={};KEYS.forEach(function(k){c[k]=k==='target'?Math.floor(val(k)):val(k)});c.rev=rev;c.sync=sync;return c}
+  function n(x){return String(+x.toFixed(2))}
+  function tempo(p){return n(p.down)+'-'+n(p.pause)+'-'+n(p.up)+'-'+n(p.pause2)}
+  function pname(i){return (presets[i]&&presets[i].name)||('Preset '+(i+1))}
+  function matches(p){if(!p)return false;var c=current();return KEYS.every(function(k){return p[k]===c[k]})&&!!p.rev===c.rev}
+  var btnWrap=$('presetBtns');
+  function renderPresetBtns(){
+    btnWrap.innerHTML='';
+    presets.forEach(function(p,i){
+      var b=document.createElement('button');b.type='button';b.className='pbtn';
+      var nm=document.createElement('span');nm.textContent=pname(i);
+      var sm=document.createElement('small');sm.textContent=p?(p.rev?'↑ ':'')+tempo(p):'Empty';
+      b.appendChild(nm);b.appendChild(sm);
+      if(p){[(p.target>0?p.target+' reps':'No rep limit'),n(p.ready)+'s get ready'].forEach(function(x){var e=document.createElement('small');e.textContent=x;b.appendChild(e)})}b.disabled=!p;
+      b.setAttribute('aria-label',p?'Load '+pname(i)+': '+describe(p):pname(i)+' is empty');
+      b.addEventListener('click',function(){loadPreset(i)});
+      btnWrap.appendChild(b);
+    });
+    markLoaded();
+  }
+  function markLoaded(){
+    var bs=btnWrap.children;
+    for(var i=0;i<bs.length;i++){var on=matches(presets[i]);bs[i].classList.toggle('loaded',on);bs[i].setAttribute('aria-pressed',String(on))}
+  }
+  function loadPreset(i){
+    var p=presets[i];if(!p)return;
+    KEYS.forEach(function(k){inputs[k].value=p[k]});
+    rev=!!p.rev;sync=!!p.sync;setOrder();setSync();updateReps();save();markLoaded();
+  }
+  function describe(p){
+    return 'Tempo '+tempo(p)+' · get ready '+n(p.ready)+' s · '+(p.target>0?p.target+' reps':'no rep limit')+' · '+(p.rev?'up first':'down first');
+  }
+  function renderSlots(){
+    var wrap=$('slots');wrap.innerHTML='';
+    presets.forEach(function(p,i){
+      var row=document.createElement('div');row.className='slot';
+      var inp=document.createElement('input');inp.type='text';inp.maxLength=18;inp.placeholder='Preset '+(i+1);inp.value=p&&p.name||'';
+      inp.setAttribute('aria-label','Name for preset '+(i+1));
+      inp.addEventListener('change',function(){if(presets[i]){presets[i].name=inp.value.trim();savePresets();renderPresetBtns()}});
+      var b=document.createElement('button');b.type='button';b.className='save';b.textContent='Save preset';
+      var sum=document.createElement('p');sum.className='sum';sum.textContent=p?describe(p):'Empty';
+      b.addEventListener('click',function(){
+        var c=current();c.name=inp.value.trim();presets[i]=c;savePresets();renderPresetBtns();
+        sum.textContent=describe(c);b.textContent='Saved ✓';setTimeout(function(){b.textContent='Save preset'},1200);
+      });
+      row.appendChild(inp);row.appendChild(b);row.appendChild(sum);wrap.appendChild(row);
+    });
+  }
+  renderPresetBtns();
+
+  // ---- Modal + toast ----
+  var modal=$('modal'),mTitle=$('mTitle'),mBody=$('mBody'),toastEl=$('toast'),toastT=0;
+  function openModal(title,build){
+    mTitle.textContent=title;mBody.innerHTML='';build(mBody);modal.hidden=false;
+    var f=mBody.querySelector('button,input');if(f)f.focus({preventScroll:true});
+  }
+  function closeModal(){modal.hidden=true}
+  function toast(msg){toastEl.textContent=msg;toastEl.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){toastEl.hidden=true},4000)}
+  function btn(cls,txt,fn){var b=el('button',cls,txt);b.type='button';b.addEventListener('click',fn);return b}
+
+  // ---- Pause / resume a workout run ----
+  var pz={on:false,at:0,el:0},pauseBtn=$('pauseBtn'),savedPhase='';
+  function modalOpen(){return !modal.hidden}
+  // Manual pause/resume for any run (plain timer or workout)
+  function pauseUI(on){
+    pauseBtn.textContent=on?'▶ Resume':'❚❚ Pause';pauseBtn.setAttribute('aria-pressed',String(on));
+    stage.dataset.paused=on?'on':'off';
+    ['prev','skip'].forEach(function(id){$(id).disabled=on});
+    if(on){savedPhase=phaseEl.textContent;phaseEl.textContent='Paused'}else if(savedPhase){phaseEl.textContent=savedPhase;savedPhase=''}
+  }
+  function togglePause(){
+    if(!running||modalOpen())return;
+    if(pz.on){resumeRun();pauseUI(false)}
+    else{pauseRun(performance.now()-startT);pauseUI(true);try{speechSynthesis.cancel()}catch(e){}}
+  }
+  pauseBtn.addEventListener('click',togglePause);
+  function pauseRun(elapsed){cancelAnimationFrame(raf);pz.on=true;pz.at=performance.now();pz.el=elapsed}
+  function resumeRun(){
+    var now=performance.now();repsStartT+=now-pz.at;startT=now-pz.el;pz.on=false;
+    raf=requestAnimationFrame(tick);
+  }
+
+  // ---- Set rating (after each work set) + lap suggestions (at the end of each lap) ----
+  var RATES=[[1,'Extremely easy'],[2,'Easy'],[3,'Just right'],[4,'Hard'],[5,'Very difficult']];
+  function baseName(id){var s=wk&&wk.w.steps;if(s)for(var i=0;i<s.length;i++)if(s[i].id===id)return s[i].name;return 'Set'}
+  // Continue to the next step (or finish) after a dialog, keeping dialog time out of the total
+  function continueRun(){
+    var now=performance.now();repsStartT+=now-pz.at;pz.on=false;
+    if(wk.pos+1>=wk.plan.length){finish(now);return}
+    wk.pos++;setupStep();startT=now;enter(order[0]);raf=requestAnimationFrame(tick);
+  }
+  function askSet(it,lapOver){
+    pauseRun(0);
+    var nm=baseName(it.step.id),last=it.lap>=wk.w.laps;
+    arrowEl.dataset.dir='';stage.dataset.phase='rest';phaseEl.textContent='Set done';countEl.textContent='✓';
+    beep('rest',false,nm+' done. How hard was it?');
+    openModal(nm+' done. How hard was it?',function(b){
+      var g=el('div','rates');
+      RATES.forEach(function(r){
+        var x=btn('rate',String(r[0]),function(){rateSet(it,lapOver,r[0])});x.dataset.r=r[0];
+        x.appendChild(el('small',null,r[1]));x.setAttribute('aria-label',r[0]+', '+r[1]);g.appendChild(x);
+      });
+      b.appendChild(g);
+      b.appendChild(el('p',null,last?'Your ratings shape the suggestions for next time.':'Suggested changes for the next lap come at the end of this lap.'));
+      var row=el('div','mbtns one');row.appendChild(btn('mini','Skip rating',function(){rateSet(it,lapOver,0)}));b.appendChild(row);
+    });
+  }
+  function rateSet(it,lapOver,r){
+    closeModal();
+    if(r)(wk.ratings[it.lap]=wk.ratings[it.lap]||{})[it.step.id]=r;
+    if(lapOver)lapEnd(it.lap);else continueRun();
+  }
+  // Per set: 1 = +2 reps, 2 = +1 rep (at 20 reps: slower way down), 4 = −1 rep, 5 = −2 reps (never below 6).
+  // More rest (+15 s on the rest after the set) only when the set is consistently hard (rated 4–5 in two laps in a row)
+  // or when the rep cut would take it below 6 reps.
+  function needsRest(st,d,consistent){return consistent||(st.type==='ex'&&st.target>0&&d<0&&st.target+d<6)}
+  function lapChanges(lap){
+    var rs=wk.ratings[lap]||{},list=[],seen={};
+    wk.plan.forEach(function(it){
+      if(it.lap!==lap||it.step.type!=='ex'||seen[it.step.id]||!rs[it.step.id])return;
+      seen[it.step.id]=1;
+      var r=rs[it.step.id],d=r===1?2:r===2?1:r===4?-1:r===5?-2:0,nm=baseName(it.step.id);
+      var prev=(wk.ratings[lap-1]||{})[it.step.id],consistent=r>=4&&prev>=4;
+      stepChanges(it.step,d,0).forEach(function(c){c.id=it.step.id;c.st={name:nm};list.push(c)});
+      if(r>=4&&needsRest(it.step,d,consistent)){
+        var li=-1;wk.plan.forEach(function(x,j){if(x.lap===lap&&x.step.id===it.step.id)li=j});
+        var nx=wk.plan[li+1];
+        if(nx&&nx.lap===lap&&nx.step.type==='rest')stepChanges(nx.step,0,15).forEach(function(c){c.id=nx.step.id;c.st={name:nx.step.name+' (after '+nm+')'};list.push(c)});
+      }
+    });
+    return list;
+  }
+  function lapEnd(lap){
+    if(pz.on){var now=performance.now();repsStartT+=now-pz.at;pz.at=now}else pauseRun(0);
+    if(lap>=wk.w.laps){continueRun();return}
+    arrowEl.dataset.dir='';stage.dataset.phase='rest';phaseEl.textContent='Lap '+lap+' done';countEl.textContent='✓';
+    var ch=lapChanges(lap),rated=Object.keys(wk.ratings[lap]||{}).length,nl=lap+1;
+    beep('rest',false,'Lap '+lap+' done.');
+    openModal('Lap '+lap+' done',function(b){
+      b.appendChild(el('p',null,!rated?'No sets were rated, so lap '+nl+' stays as it is.':ch.length?'Suggested changes for lap '+nl+', based on how each set felt. Untick any you don’t want.':'No changes needed. Lap '+nl+' stays as it is.'));
+      if(ch.length){var l=el('div','chgs');ch.forEach(function(c){l.appendChild(changeRow(c,true))});b.appendChild(l)}
+      var row=el('div','mbtns'+(ch.length?'':' one'));
+      if(ch.length){
+        row.appendChild(btn('mini','Keep as is',function(){closeModal();continueRun()}));
+        row.appendChild(btn('startw','Apply & go',function(){
+          var k=0;
+          ch.forEach(function(c){if(c.cb.checked){k++;wk.plan.forEach(function(it){if(it.lap>lap&&it.step.id===c.id)it.step[c.field]=c.to})}});
+          closeModal();if(k)toast('Lap '+nl+': '+k+(k>1?' changes':' change')+' applied.');continueRun();
+        }));
+      }else row.appendChild(btn('startw','Start lap '+nl,function(){closeModal();continueRun()}));
+      b.appendChild(row);
+    });
+  }
+
+  // ---- Suggestions for the saved workout ----
+  function fmtV(field,v){return field==='target'?v+' reps':field==='secs'?clock(v)+(v<60?' s':''):n(v)+' s'}
+  var FIELD={target:'reps',down:'way down',secs:'rest'};
+  function stepChanges(st,repDelta,restAdd){
+    var list=[];
+    if(st.type==='ex'&&st.target>0&&repDelta){
+      if(repDelta>0){
+        if(st.target>=20){if(st.down<5)list.push({st:st,field:'down',from:st.down,to:Math.min(5,st.down+0.5)})}
+        else list.push({st:st,field:'target',from:st.target,to:Math.min(20,st.target+repDelta)});
+      }else{
+        var nt=Math.max(Math.min(6,st.target),st.target+repDelta);
+        if(nt<st.target)list.push({st:st,field:'target',from:st.target,to:nt});
+      }
+    }
+    if(st.type==='rest'&&restAdd&&st.secs<300)list.push({st:st,field:'secs',from:st.secs,to:Math.min(300,st.secs+restAdd)});
+    return list;
+  }
+  function planChanges(sw,repDelta,restAdd){
+    var list=[];sw.steps.forEach(function(st){list=list.concat(stepChanges(st,repDelta,restAdd))});return list;
+  }
+  function changeRow(c,checkable){
+    var row=el('label','chg');
+    if(checkable){var cb=el('input');cb.type='checkbox';cb.checked=true;row.appendChild(cb);c.cb=cb}
+    var t=el('span');var b=el('b',null,c.st.name);t.appendChild(b);
+    t.appendChild(document.createTextNode(' · '+FIELD[c.field]+': '+fmtV(c.field,c.from)+' → '+fmtV(c.field,c.to)));
+    row.appendChild(t);return row;
+  }
+  function savedOf(was){for(var i=0;i<workouts.length;i++)if(workouts[i].id===was.w.id)return workouts[i];return null}
+  function afterWorkout(was){
+    var sw=savedOf(was);if(!sw)return;
+    if(was.early==='time'){toast('Finished early for time. '+sw.name+' stays as it is.');return}
+    if(was.early==='hard'){
+      var ch=[];sw.steps.forEach(function(st,si){if(st.type!=='ex')return;ch=ch.concat(stepChanges(st,-1,0));var nx=sw.steps[si+1];if(needsRest(st,-1,false)&&nx&&nx.type==='rest')ch=ch.concat(stepChanges(nx,0,15))});
+      ch.forEach(function(c){c.st[c.field]=c.to});saveWorkouts();
+      openModal('Made it a little easier',function(b){
+        b.appendChild(el('p',null,ch.length?'Small change so you keep your progress. You can undo it.':'It’s already at the easiest settings, so nothing changed.'));
+        var l=el('div','chgs');ch.forEach(function(c){l.appendChild(changeRow(c,false))});b.appendChild(l);
+        var row=el('div','mbtns'+(ch.length?'':' one'));
+        if(ch.length)row.appendChild(btn('mini','Undo',function(){ch.forEach(function(c){c.st[c.field]=c.from});saveWorkouts();closeModal();toast('Undone. '+sw.name+' is back to how it was.')}));
+        row.appendChild(btn('startw','OK',closeModal));b.appendChild(row);
+      });
+      return;
+    }
+    var per={},all=[];
+    Object.keys(was.ratings).forEach(function(l){var o=was.ratings[l];Object.keys(o).forEach(function(id){(per[id]=per[id]||[]).push(o[id]);all.push(o[id])})});
+    if(!all.length)return;
+    function mean(a){return a.reduce(function(x,y){return x+y},0)/a.length}
+    var avg=mean(all),ch2=[];
+    sw.steps.forEach(function(st,si){
+      if(st.type!=='ex'||!per[st.id])return;
+      var rs=per[st.id],a=mean(rs),d=a<1.75?2:a<2.5?1:a<=3.5?0:a<=4.25?-1:-2;
+      var consistent=rs.length>1&&rs.every(function(x){return x>=4});
+      ch2=ch2.concat(stepChanges(st,d,0));
+      var nx=sw.steps[si+1];if(d<0&&needsRest(st,d,consistent)&&nx&&nx.type==='rest')ch2=ch2.concat(stepChanges(nx,0,15));
+    });
+    var verdict=avg<2.5?'It felt easy, so you can do a bit more.':avg<=3.5?'That was about right. Keep it as it is.':'It felt hard, so ease off a little.';
+    openModal('Next time: '+sw.name,function(b){
+      b.appendChild(el('p',null,'Average set rating '+(Math.round(avg*10)/10)+' of 5. '+verdict));
+      if(!ch2.length){var r0=el('div','mbtns one');r0.appendChild(btn('startw','OK',closeModal));b.appendChild(r0);return}
+      var l=el('div','chgs');ch2.forEach(function(c){l.appendChild(changeRow(c,true))});b.appendChild(l);
+      var row=el('div','mbtns');
+      row.appendChild(btn('mini','No thanks',closeModal));
+      row.appendChild(btn('startw','Apply changes',function(){
+        var k=0;ch2.forEach(function(c){if(c.cb.checked){c.st[c.field]=c.to;k++}});saveWorkouts();closeModal();
+        toast(k?'Saved '+k+(k>1?' changes':' change')+' to '+sw.name+'.':'No changes made.');
+      }));
+      b.appendChild(row);
+    });
+  }
+
+  // ---- Finish early ----
+  $('early').addEventListener('click',function(){
+    if(!running||!wk||modalOpen())return;
+    if(!pz.on)pauseRun(performance.now()-startT);
+    var saidAt=pz.at;
+    openModal('Finish early?',function(b){
+      b.appendChild(el('p',null,'Why are you stopping?'));
+      var g=el('div','mbtns three');
+      var h=btn('reason','Too hard',function(){closeModal();wk.early='hard';finish(saidAt)});h.appendChild(el('small',null,'Makes the workout a little easier next time'));
+      var t=btn('reason','No time',function(){closeModal();wk.early='time';finish(saidAt)});t.appendChild(el('small',null,'Keeps the workout as it is'));
+      var k=btn('reason','Keep going',function(){closeModal();resumeRun();pauseUI(false)});k.appendChild(el('small',null,'Carry on where you left off'));
+      g.appendChild(h);g.appendChild(t);g.appendChild(k);b.appendChild(g);
+    });
+  });
+
+  // ---- Workouts ----
+  var workouts=[],openIds={},openW={},uid=Date.now();
+  function nid(){return 's'+(uid++).toString(36)}
+  function newRest(n){return {id:nid(),type:'rest',name:'Rest '+n,secs:30}}
+  function newEx(n){return {id:nid(),type:'ex',name:'Workout '+n,down:3,pause:1,up:2,pause2:1,ready:15,target:10,rev:false,sides:false,rightFirst:false,sync:false}}
+  function newWorkout(n){return {id:nid(),name:'Custom workout '+n,laps:1,steps:[newRest(1),newEx(1),newRest(2),newEx(2),newRest(3)]}}
+  try{var wl=JSON.parse(localStorage.getItem('tempo-workouts')||'null');if(Array.isArray(wl))workouts=wl.filter(function(w){return w&&Array.isArray(w.steps)})}catch(e){}
+  if(!workouts.length)workouts=[newWorkout(1)];
+  function saveWorkouts(){try{localStorage.setItem('tempo-workouts',JSON.stringify(workouts))}catch(e){}}
+  function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+  function stepSummary(st){
+    if(st.type==='rest')return clock(Math.round(st.secs))+(st.secs<60?' s':'');
+    return (st.rev?'↑ ':'')+tempo(st)+' · '+(st.target>0?st.target+' reps':'no limit')+(st.sides?' · each side':'');
+  }
+  function stepTime(st){if(st.type==='rest')return st.secs;var set=st.target*(st.down+st.pause+st.up+st.pause2);return st.ready+set+(st.sides?st.ready+set:0)}
+  function wSummary(w){
+    var t=0,open=false;w.steps.forEach(function(st){t+=stepTime(st);if(st.type==='ex'&&!(st.target>0))open=true});
+    return w.steps.length+(w.steps.length===1?' step × ':' steps × ')+w.laps+(w.laps>1?' laps':' lap')+' · about '+fmt(t*w.laps*1000)+(open?' + sets with no rep limit (use Skip)':'');
+  }
+  // Number field with − / + buttons, same look as the timer screen
+  function numField(label,unit,get,set,stepV,min,onChange){
+    var f=el('div','field'),id=nid();
+    var lb=el('label',null,label);lb.htmlFor=id;f.appendChild(lb);
+    var row=el('div','row'),minus=el('button','step','−'),plus=el('button','step','+'),inp=el('input');
+    minus.type=plus.type='button';minus.setAttribute('aria-label','Decrease '+label);plus.setAttribute('aria-label','Increase '+label);
+    inp.id=id;inp.type='number';inp.min=min;inp.step=stepV;inp.inputMode='decimal';inp.value=get();
+    function commit(v){if(isNaN(v))v=min;v=Math.max(min,Math.round(v/stepV)*stepV);set(v);inp.value=v;onChange()}
+    minus.addEventListener('click',function(){commit(get()-stepV)});
+    plus.addEventListener('click',function(){commit(get()+stepV)});
+    inp.addEventListener('change',function(){commit(parseFloat(inp.value))});
+    row.appendChild(minus);row.appendChild(inp);row.appendChild(plus);f.appendChild(row);
+    if(unit)f.appendChild(el('small',null,unit));
+    return f;
+  }
+  var wlist=$('wlist');
+  function renderWorkouts(){
+    wlist.innerHTML='';
+    workouts.forEach(function(w,wi){
+      var card=el('section','card');
+      if(!openW[w.id]){
+        card.classList.add('wclosed');
+        var hd=el('button','whead');hd.type='button';hd.setAttribute('aria-expanded','false');
+        hd.appendChild(el('span','wt',w.name));hd.appendChild(el('span','chev','▾'));
+        hd.addEventListener('click',function(){openW[w.id]=true;renderWorkouts();var c=wlist.children[wi];if(c)c.scrollIntoView({block:'start'})});
+        card.appendChild(hd);
+        card.appendChild(el('p','hint',wSummary(w)));
+        var names=el('p','wsteps',w.steps.map(function(x){return x.name}).join(' → ')||'No steps yet');card.appendChild(names);
+        var cr=el('div','addrow'),eb=el('button','mini','Edit'),qb=el('button','startw','Start');eb.type=qb.type='button';
+        eb.addEventListener('click',function(){hd.click()});
+        qb.disabled=!w.steps.length;qb.setAttribute('aria-label','Start '+w.name);
+        qb.addEventListener('click',function(){if(running)stop();showView('home',null,true);start(w);go.focus({preventScroll:true})});
+        cr.appendChild(eb);cr.appendChild(qb);card.appendChild(cr);
+        wlist.appendChild(card);return;
+      }
+      var cl=el('button','whead small');cl.type='button';cl.setAttribute('aria-expanded','true');
+      cl.appendChild(el('span','wt','Editing'));cl.appendChild(el('span','chev','▴'));
+      cl.addEventListener('click',function(){openW[w.id]=false;saveWorkouts();renderWorkouts()});
+      card.appendChild(cl);
+      var top=el('div','wtop'),nm=el('input','wname');nm.value=w.name;nm.maxLength=30;nm.setAttribute('aria-label','Workout name');
+      nm.addEventListener('change',function(){w.name=nm.value.trim()||('Custom workout '+(wi+1));nm.value=w.name;saveWorkouts();var sb=card.querySelector('.startw');if(sb)sb.textContent='Start '+w.name});
+      var del=el('button','mini danger','Delete');del.type='button';
+      del.addEventListener('click',function(){
+        if(del.dataset.armed){workouts.splice(wi,1);saveWorkouts();renderWorkouts();return}
+        del.dataset.armed='1';del.textContent='Tap to confirm';setTimeout(function(){if(del.isConnected){delete del.dataset.armed;del.textContent='Delete'}},2500);
+      });
+      top.appendChild(nm);top.appendChild(del);card.appendChild(top);
+      var sum=el('p','hint',wSummary(w));
+      function refresh(){sum.textContent=wSummary(w);saveWorkouts()}
+      var lr=el('div','lapsrow');lr.appendChild(el('span',null,'Laps of the whole plan'));
+      lr.appendChild(numField('Laps',null,function(){return w.laps},function(v){w.laps=v},1,1,refresh));
+      card.appendChild(lr);
+      var ol=el('ol','steps');
+      w.steps.forEach(function(st,si){
+        var li=el('li'),det=el('details');li.dataset.id=st.id;det.dataset.type=st.type;if(openIds[st.id])det.open=true;
+        det.addEventListener('toggle',function(){openIds[st.id]=det.open});
+        var smr=el('summary'),num=el('span','num',String(si+1)),sn=el('span','nm',st.name),ss=el('small',null,stepSummary(st));
+        var grip=el('span','grip','⠿');grip.title='Drag to reorder';grip.setAttribute('aria-hidden','true');
+        smr.appendChild(grip);smr.appendChild(num);smr.appendChild(sn);smr.appendChild(ss);det.appendChild(smr);
+        var body=el('div','sbody');
+        function upd(){sn.textContent=st.name;ss.textContent=stepSummary(st);refresh()}
+        var ni=el('input','wname');ni.value=st.name;ni.maxLength=30;ni.setAttribute('aria-label','Step name');
+        ni.addEventListener('change',function(){st.name=ni.value.trim()||(st.type==='rest'?'Rest':'Workout');ni.value=st.name;upd()});
+        body.appendChild(ni);
+        var g=el('div','wfields');
+        function nf(label,key,stepV,min,unit){g.appendChild(numField(label,unit,function(){return st[key]},function(v){st[key]=v},stepV,min,upd))}
+        if(st.type==='rest'){nf('Rest time','secs',5,5,'seconds')}
+        else{
+          // Same layout as the timer screen, with the sync button between the rows
+          var fmap={},pair={down:'up',up:'down',pause:'pause2',pause2:'pause'};
+          var nf2=function(label,key,stepV,min,unit){
+            var f=numField(label,unit,function(){return st[key]},function(v){st[key]=v;if(st.sync&&pair[key]){st[pair[key]]=v;if(fmap[pair[key]])fmap[pair[key]].querySelector('input').value=v}},stepV,min,upd);
+            f.dataset.k=key;fmap[key]=f;g.appendChild(f);
+          };
+          nf2('Way down','down',0.25,0.25,'seconds');nf2('Pause 1','pause',0.25,0,'seconds');
+          nf2('Way up','up',0.25,0.25,'seconds');nf2('Pause 2','pause2',0.25,0,'seconds');
+          nf2('Get ready','ready',1,0,'seconds');nf2('Rep target','target',1,0,'reps (0 = until Skip)');
+          var sy=el('button','syncb');sy.type='button';sy.innerHTML=$('sync').innerHTML;
+          sy.title='Sync way down with way up, and pause 1 with pause 2';sy.setAttribute('aria-label',sy.title);
+          sy.setAttribute('aria-pressed',String(!!st.sync));g.dataset.sync=st.sync?'on':'off';
+          sy.addEventListener('click',function(){
+            st.sync=!st.sync;sy.setAttribute('aria-pressed',String(st.sync));g.dataset.sync=st.sync?'on':'off';
+            if(st.sync){st.up=st.down;st.pause2=st.pause;fmap.up.querySelector('input').value=st.up;fmap.pause2.querySelector('input').value=st.pause2}
+            upd();
+          });
+          g.appendChild(sy);
+        }
+        body.appendChild(g);
+        if(st.type==='ex'){
+          var r1=el('div','srow'),ob=el('button','mini',st.rev?'Order: Up → Down':'Order: Down → Up');ob.type='button';
+          ob.addEventListener('click',function(){st.rev=!st.rev;ob.textContent=st.rev?'Order: Up → Down':'Order: Down → Up';upd()});
+          r1.appendChild(ob);
+          var sb2=el('button','mini side'+(st.sides?' on':''),st.sides?'One side at a time: On':'One side at a time: Off');sb2.type='button';
+          sb2.setAttribute('aria-pressed',String(!!st.sides));
+          sb2.addEventListener('click',function(){st.sides=!st.sides;openIds[st.id]=true;upd();renderWorkouts()});
+          r1.appendChild(sb2);
+          if(presets.some(Boolean)){
+            var sel=el('select');sel.setAttribute('aria-label','Copy times from a preset');
+            sel.appendChild(el('option',null,'Copy from preset…')).value='';
+            presets.forEach(function(pr,i){if(pr){var o=el('option',null,pname(i)+' · '+tempo(pr));o.value=i;sel.appendChild(o)}});
+            sel.addEventListener('change',function(){var pr=presets[sel.value];if(!pr)return;['down','pause','up','pause2','ready','target'].forEach(function(k){st[k]=pr[k]});st.rev=!!pr.rev;st.sync=!!pr.sync;openIds[st.id]=true;saveWorkouts();renderWorkouts()});
+            r1.appendChild(sel);
+          }
+          body.appendChild(r1);
+          if(st.sides){
+            var sg=el('div','wfields');
+            var sf=el('div','field sidefirst');sf.appendChild(el('label',null,'Start with'));
+            var fb=el('button','mini',st.rightFirst?'Right side':'Left side');fb.type='button';
+            fb.addEventListener('click',function(){st.rightFirst=!st.rightFirst;fb.textContent=st.rightFirst?'Right side':'Left side';upd()});
+            sf.appendChild(fb);sf.appendChild(el('small',null,'tap to change'));sg.appendChild(sf);
+            body.appendChild(sg);
+            body.appendChild(el('p','hint','Runs the full set on one side, then a Switch sides countdown (same length as Get ready), then the same set on the other side. Reps and rep target are per side.'));
+          }
+        }
+        var r2=el('div','srow');
+        [['↑ Up',-1],['↓ Down',1]].forEach(function(m){
+          var b=el('button','mini',m[0]);b.type='button';b.setAttribute('aria-label','Move '+st.name+(m[1]<0?' up':' down'));
+          var to=si+m[1];b.disabled=to<0||to>=w.steps.length;
+          b.addEventListener('click',function(){w.steps.splice(si,1);w.steps.splice(to,0,st);openIds[st.id]=true;saveWorkouts();renderWorkouts()});
+          r2.appendChild(b);
+        });
+        var rm=el('button','mini danger','Remove');rm.type='button';rm.setAttribute('aria-label','Remove '+st.name);
+        rm.addEventListener('click',function(){w.steps.splice(si,1);saveWorkouts();renderWorkouts()});
+        r2.appendChild(rm);body.appendChild(r2);
+        det.appendChild(body);li.appendChild(det);ol.appendChild(li);
+      });
+      card.appendChild(ol);setupDrag(ol,w);
+      var ar=el('div','addrow'),ab=el('button','mini','+ Rest'),ae=el('button','mini','+ Work set');ab.type=ae.type='button';
+      ab.addEventListener('click',function(){var n=w.steps.filter(function(x){return x.type==='rest'}).length+1,st=newRest(n);w.steps.push(st);openIds[st.id]=true;saveWorkouts();renderWorkouts()});
+      ae.addEventListener('click',function(){var n=w.steps.filter(function(x){return x.type==='ex'}).length+1,st=newEx(n);w.steps.push(st);openIds[st.id]=true;saveWorkouts();renderWorkouts()});
+      ar.appendChild(ab);ar.appendChild(ae);card.appendChild(ar);
+      card.appendChild(sum);
+      var sv=el('button','savew','Save workout');sv.type='button';
+      sv.addEventListener('click',function(){
+        saveWorkouts();sv.textContent='Saved ✓';
+        setTimeout(function(){openW[w.id]=false;renderWorkouts()},600);
+      });
+      card.appendChild(sv);
+      var sb=el('button','startw','Start '+w.name);sb.type='button';sb.disabled=!w.steps.length;
+      sb.addEventListener('click',function(){if(running)stop();showView('home',null,true);start(w);go.focus({preventScroll:true})});
+      card.appendChild(sb);
+      wlist.appendChild(card);
+    });
+  }
+  // Drag steps by their ⠿ handle (works with touch and mouse via pointer events)
+  function setupDrag(ol,w){
+    [].forEach.call(ol.querySelectorAll('.grip'),function(g){
+      g.addEventListener('click',function(e){e.preventDefault();e.stopPropagation()});
+      g.addEventListener('pointerdown',function(e){
+        if(e.button>0)return;
+        e.preventDefault();
+        var li=g.closest('li'),lastY=e.clientY,dir=0,rid=0;
+        li.classList.add('dragging');document.body.classList.add('dragging');
+        function place(y){
+          var items=[].filter.call(ol.children,function(x){return x!==li});
+          for(var i=0;i<items.length;i++){var r=items[i].getBoundingClientRect();if(y<r.top+r.height/2){if(li.nextSibling!==items[i])ol.insertBefore(li,items[i]);return}}
+          if(ol.lastElementChild!==li)ol.appendChild(li);
+        }
+        // Auto-scroll when dragging near the top or bottom of the screen
+        function loop(){if(dir){window.scrollBy(0,dir*9);place(lastY)}rid=requestAnimationFrame(loop)}
+        rid=requestAnimationFrame(loop);
+        var pid=e.pointerId;
+        function move(ev){if(ev.pointerId!==pid)return;ev.preventDefault();lastY=ev.clientY;place(lastY);dir=lastY<80?-1:lastY>innerHeight-80?1:0}
+        function up(ev){if(ev&&ev.pointerId!==pid)return;
+          document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);
+          cancelAnimationFrame(rid);li.classList.remove('dragging');document.body.classList.remove('dragging');
+          var map={};w.steps.forEach(function(x){map[x.id]=x});
+          var ns=[].map.call(ol.children,function(x){return map[x.dataset.id]});
+          if(ns.some(function(x,i){return x!==w.steps[i]})){w.steps=ns;saveWorkouts();renderWorkouts()}
+        }
+        document.addEventListener('pointermove',move,{passive:false});document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
+      });
+    });
+  }
+  $('addWorkout').addEventListener('click',function(){var nw=newWorkout(workouts.length+1);openW[nw.id]=true;workouts.push(nw);saveWorkouts();renderWorkouts();
+    var c=wlist.lastElementChild;if(c){c.scrollIntoView({behavior:'smooth'});c.querySelector('.wname').focus()}});
+
+  // ---- Timer engine ----
+  // wk = active workout run {w, plan:[{step,lap}], pos, totalReps}; P = params of the current work set
+  var wk=null,P=null,lastTick=-1,skipBtn=$('skip'),banner=$('banner'),doneBig=$('doneBig');
+  function curStep(){return wk?wk.plan[wk.pos].step:null}
+  function buildOrder(){
+    if(!wk)P=current();
+    runRev=!!P.rev;
+    order=(runRev?['up','pause','down','pause2']:['down','pause','up','pause2']).filter(function(k){return P[k]>0});
+  }
+  function dur(k){return (k==='rest'?curStep().secs:P[k])*1000}
+  function updateBanner(){
+    banner.textContent='';
+    if(!wk)return;
+    var it=wk.plan[wk.pos],b=document.createElement('b');b.textContent=it.step.name||'';
+    banner.appendChild(document.createTextNode(wk.w.name+' · Lap '+it.lap+'/'+wk.w.laps+' · '));banner.appendChild(b);
+  }
+  function setupStep(){
+    var st=curStep();idx=0;reps=0;
+    if(st.type==='rest'){order=['rest'];runTarget=0}
+    else{P=st;buildOrder();runTarget=Math.floor(st.target);if(st.ready>0)order.unshift('ready')}
+    updateReps();updateBanner();
+  }
+  // Moves to the next step; after a work set it asks for a rating, and at the end of a lap it shows suggestions
+  function advance(){
+    var it=wk.plan[wk.pos],nx=wk.plan[wk.pos+1],lapOver=!nx||nx.lap!==it.lap;
+    if(it.step.type==='ex'&&it.side!==1){askSet(it,lapOver);return false}
+    if(lapOver){lapEnd(it.lap);return false}
+    wk.pos++;setupStep();return true;
+  }
+  function enter(k){
+    cur=k;lastTick=-1;
+    if(k!=='ready'&&k!=='rest'&&!repsStartT)repsStartT=startT;
+    arrowEl.dataset.dir=k==='down'?'down':k==='up'?'up':(k==='ready'||k==='rest'?'':'pause');
+    stage.dataset.phase=k==='pause2'?'pause':k;
+    var st=curStep();
+    phaseEl.textContent=k==='rest'?(st.name||'Rest'):(k==='ready'&&st&&st.readyLabel)?st.readyLabel:labels[k];
+    var say=null;
+    if(st&&k==='ready')say=(st.readyLabel?st.readyLabel+'. ':'Get ready. ')+(st.name||'').replace(' · ',', ')+(st.side?'':'');
+    else if(st&&k==='rest'){var nx=wk.plan[wk.pos+1];say=(st.name||'Rest')+(nx?'. Next, '+(nx.step.name||''):'')}
+    beep(k,false,say);
+  }
+  function barPos(k,p){
+    var h=stage.querySelector('.track').clientHeight-6*2-14;
+    var f=(k==='ready'||k==='rest')?(runRev?1:0):k==='down'?p:k==='up'?1-p:(k==='pause'?(runRev?0:1):(runRev?1:0));
+    bar.style.top=(6+f*h)+'px';
+  }
+  function clock(sec){return sec>=60?Math.floor(sec/60)+':'+('0'+sec%60).slice(-2):String(sec)}
+  function tick(now){
+    if(!running||(wk&&pz.on))return;
+    var k=order[idx],d=dur(k),el=now-startT;
+    while(el>=d){
+      startT+=d;
+      idx++;
+      if(idx>=order.length){
+        idx=0;
+        var st=curStep();
+        if(st&&st.type==='rest'){if(!advance())return}
+        else{
+          reps++;if(wk){wk.done[wk.pos]=reps;wk.totalReps=wk.done.reduce(function(a,b){return a+b},0)}updateReps();
+          if(runTarget>0&&reps>=runTarget){if(wk){if(!advance())return}else{finish(startT);return}}
+          else buildOrder();
+        }
+      }
+      k=order[idx];d=dur(k);el=now-startT;
+      enter(k);
+    }
+    var rem=Math.ceil((d-el)/1000);
+    // Countdown ticks for the last 3 seconds of rest and get ready
+    if((k==='rest'||k==='ready')&&rem>=1&&rem<=3&&lastTick!==-1&&rem!==lastTick)beep('tick',false,String(rem));
+    lastTick=rem;
+    countEl.textContent=clock(rem);
+    barPos(k,el/d);
+    raf=requestAnimationFrame(tick);
+  }
+  function runUI(on){
+    pz.on=false;pauseUI(false);savedPhase='';
+    go.textContent=on?'Stop':'Start';go.classList.toggle('running',on);
+    $('wnav').hidden=!on;$('wnav').dataset.mode=wk?'wk':'plain';homeView.dataset.wk=on&&wk?'on':'off';
+  }
+  function start(w){
+    doneEl.hidden=true;countEl.classList.remove('flash');reps=0;repsStartT=0;
+    if(w&&w.steps){
+      w=JSON.parse(JSON.stringify(w));
+      var plan=[];
+      for(var l=1;l<=w.laps;l++)w.steps.forEach(function(st,i){
+        if(st.type==='ex'&&st.sides){
+          // One side at a time: run the set for each side, with a switch countdown before side 2
+          var sd=st.rightFirst?['Right','Left']:['Left','Right'];
+          var s1=JSON.parse(JSON.stringify(st)),s2=JSON.parse(JSON.stringify(st));
+          s1.name=st.name+' · '+sd[0];s2.name=st.name+' · '+sd[1];s2.readyLabel='Switch sides';
+          plan.push({step:s1,lap:l,i:i,side:1});plan.push({step:s2,lap:l,i:i,side:2});
+        }else if(st.type==='ex'||st.secs>0)plan.push({step:JSON.parse(JSON.stringify(st)),lap:l,i:i});
+      });
+      if(!plan.length)return;
+      wk={w:w,plan:plan,pos:0,totalReps:0,done:plan.map(function(){return 0}),ratings:{},paused:false,early:null};running=true;setupStep();
+    }else{
+      wk=null;buildOrder();if(!order.length)return;if(val('ready')>0)order.unshift('ready');
+      save();idx=0;runTarget=Math.floor(val('target'));running=true;updateReps();updateBanner();
+    }
+    try{audio()}catch(e){}
+    runUI(true);
+    startT=performance.now();if(wk)repsStartT=startT;enter(order[0]);
+    raf=requestAnimationFrame(tick);
+  }
+  function stop(){
+    var was=!!wk;running=false;cancelAnimationFrame(raf);wk=null;
+    runUI(false);updateBanner();
+    arrowEl.dataset.dir='';stage.dataset.phase='idle';phaseEl.textContent=(reps||was)?'Stopped':'Ready';countEl.textContent='0';bar.style.top=idleTop()+'px';
+    updateReps();
+  }
+  // Previous: restart the step before this one (or this one if it's the first), clearing reps counted for both
+  $('prev').addEventListener('click',function(){
+    if(!running||!wk||pz.on)return;
+    wk.done[wk.pos]=0;if(wk.pos>0)wk.pos--;wk.done[wk.pos]=0;
+    wk.totalReps=wk.done.reduce(function(a,b){return a+b},0);
+    startT=performance.now();setupStep();enter(order[0]);
+  });
+  skipBtn.addEventListener('click',function(){
+    if(!running||!wk||pz.on)return;
+    startT=performance.now();
+    if(!advance())return;
+    enter(order[0]);
+  });
+  go.addEventListener('click',function(){toggle()});
+  muteBtn.addEventListener('click',function(){muted=!muted;setMute();save()});
+  resetBtn.addEventListener('click',function(){
+    reps=0;sync=false;setSync();if(!running){doneEl.hidden=true;countEl.classList.remove('flash');stage.dataset.phase='idle';phaseEl.textContent='Ready'}
+    var d={down:3,pause:1,up:2,pause2:1,ready:5,target:0};
+    Object.keys(d).forEach(function(k){inputs[k].value=d[k]});updateReps();save();
+  });
+  syncBtn.addEventListener('click',function(){sync=!sync;if(sync)applySync();setSync();save()});
+  orderBtn.addEventListener('click',function(){rev=!rev;setOrder();save();markLoaded()});
+  document.querySelectorAll('.fields .step').forEach(function(b){
+    b.addEventListener('click',function(){
+      var k=b.dataset.t,st=(k==='ready'||k==='target')?1:0.25,v=val(k)+parseFloat(b.dataset.d)*st,min=(k==='pause'||k==='pause2'||k==='ready'||k==='target')?0:0.25;
+      inputs[k].value=Math.max(min,v);mirror(k);updateReps();save();
+    });
+  });
+  Object.keys(inputs).forEach(function(k){inputs[k].addEventListener('input',function(){mirror(k);updateReps()});inputs[k].addEventListener('change',function(){mirror(k);updateReps();save()})});
+  document.addEventListener('keydown',function(e){
+    if(e.code==='KeyP'&&!homeView.hidden&&modal.hidden&&e.target.tagName!=='INPUT'){togglePause();return}
+    if(e.code==='Space'&&!homeView.hidden&&modal.hidden&&e.target.tagName!=='INPUT'&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}
+  });
+})();
+</script>
+</body>
+</html>
