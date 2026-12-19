@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sleep log</title>
-<meta name="claude:search" content="A personal sleep tracker. Pick the night on a month calendar, drag bedtime and wake-up handles along an evening-to-evening timeline, and it works out how long you slept, refusing entries that overlap another. Each night is saved as a record you can edit or delete later, with a night-sky timeline of recent nights. A Stats page shows average bedtime, wake-up and sleep length over the last week, 15 days or month, against a target sleep time, marking nights green when within 15 minutes of it and red otherwise, and totals sleep debt or surplus. Also known as a sleep diary or sleep journal.">
+<title>Hour in bed</title>
+<meta name="claude:search" content="Hour in bed: a personal sleep tracker. Pick the night on a month calendar, drag bedtime and wake-up handles along an evening-to-evening timeline, and it works out how long you slept, refusing entries that overlap another. Each night is saved as a record you can edit or delete later, with a night-sky timeline of recent nights. A Stats page shows average bedtime, wake-up and sleep length over the last week, 15 days or month, against a target sleep time, marking nights green when within 15 minutes of it and red otherwise, and totals sleep debt or surplus. Also known as a sleep diary or sleep journal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -54,22 +54,27 @@ form h2{font-size:20px;color:#fff}
 .picked{margin:6px 0 0;font-size:14px;color:#a9a3d6}
 .picked b{color:#fff}
 /* time slider */
-.slider{padding:6px 12px 0}
-.strack{position:relative;height:44px;border-radius:10px;background:linear-gradient(90deg,#f3dcc4 0%,#2b2763 25%,#1d1a4a 50%,#3d3a8a 62%,#ffe4a8 75%,#fff2cc 100%);touch-action:none;cursor:pointer}
-.sfill{position:absolute;top:8px;bottom:8px;border-radius:6px;background:#9d90ffcc;border:2px solid #fff}
+.slider{padding:8px 18px 0}
+.strack{position:relative;height:56px;border-radius:10px;background:linear-gradient(90deg,#f3dcc4 0%,#2b2763 25%,#1d1a4a 50%,#3d3a8a 62%,#ffe4a8 75%,#fff2cc 100%);touch-action:none;cursor:pointer}
+.sfill{position:absolute;top:10px;bottom:10px;border-radius:6px;background:#9d90ffcc;border:2px solid #fff}
 .sfill.err{background:#e5484dcc}
-.sother{position:absolute;top:8px;bottom:8px;border-radius:6px;background:repeating-linear-gradient(45deg,#fff9 0 4px,#fff3 4px 8px)}
-.knob{position:absolute;top:50%;width:28px;height:44px;margin:-22px 0 0 -14px;border-radius:10px;border:3px solid #fff;background:var(--acc);box-shadow:0 2px 6px #0005;cursor:grab;padding:0;touch-action:none}
-.knob:active{cursor:grabbing}
+.sother{position:absolute;top:10px;bottom:10px;border-radius:6px;background:repeating-linear-gradient(45deg,#fff9 0 4px,#fff3 4px 8px)}
+.knob{position:absolute;top:50%;width:36px;height:60px;margin:-30px 0 0 -18px;border-radius:10px;border:3px solid #fff;background:var(--acc);box-shadow:0 2px 6px #0005;cursor:grab;padding:0;touch-action:none}
+.knob:active,.knob.drag{cursor:grabbing;transform:scale(1.1)}
+.knob::before{content:"";position:absolute;inset:-12px -10px}
+.knob::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:18px;margin:-9px 0 0 -5px;background:repeating-linear-gradient(90deg,#fff9 0 2px,transparent 2px 4px)}
+.knob.top{z-index:2}
 #kWake{background:var(--moon)}
-.sticks{display:flex;justify-content:space-between;font-size:12px;color:#8f89c0;margin:6px -12px 0}
+.sticks{display:flex;justify-content:space-between;font-size:12px;color:#8f89c0;margin:8px -2px 0}
 .tcards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .tc{border:1px solid #ffffff1f;border-radius:12px;padding:8px;text-align:center}
 .tc small{display:block;font-size:12px;color:#a9a3d6;font-weight:600}
-.tc .tv{font:700 22px/1.2 Sora,sans-serif;color:#fff}
+.tc .tv{font:700 22px/1.2 Sora,sans-serif;color:#fff;width:100%;background:#ffffff0a;border:1px solid #ffffff26;border-radius:8px;padding:4px 2px;text-align:center;color-scheme:dark;min-height:44px}
+.tc .tv:hover{border-color:#ffffff55}
+.tc .tv::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointer}
 .tc .td{font-size:12px;color:#a9a3d6}
-.step{display:flex;gap:6px;justify-content:center;margin-top:6px}
-.step button{min-width:44px;height:36px;border-radius:8px;border:1px solid #ffffff26;background:#ffffff0f;color:#efeaff;cursor:pointer;font-size:13px;font-weight:600}
+.step{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:6px}
+.step button{min-width:0;padding:0;height:40px;border-radius:8px;border:1px solid #ffffff26;background:#ffffff0f;color:#efeaff;cursor:pointer;font-size:13px;font-weight:600}
 textarea{width:100%;padding:10px 12px;border:1px solid #ffffff26;border-radius:10px;background:#ffffff0a;color:#efeaff;min-height:60px;resize:vertical}
 textarea::placeholder{color:#7f79b0}
 .calc{background:#ffffff12;border-radius:12px;padding:12px 14px}
@@ -137,7 +142,7 @@ textarea::placeholder{color:#7f79b0}
   <div class="wrap">
     <div class="top">
       <div>
-        <h1>Sleep <span>log</span></h1>
+        <h1>Hour <span>in bed</span></h1>
         <p class="sub">Pick the night, drag your bedtime and wake-up. The hours are worked out for you.</p>
       </div>
       <div class="stats">
@@ -207,7 +212,7 @@ textarea::placeholder{color:#7f79b0}
         </div>
 
         <div>
-          <p class="lbl">2. Drag to set bedtime (purple) and wake-up (yellow)</p>
+          <p class="lbl">2. Drag the handles (purple bedtime, yellow wake-up), tap the bar, or type the times below</p>
           <div class="slider">
             <div class="strack" id="strack">
               <div id="others"></div>
@@ -220,10 +225,10 @@ textarea::placeholder{color:#7f79b0}
         </div>
 
         <div class="tcards">
-          <div class="tc"><small>Went to bed</small><div class="tv" id="bedV"></div><div class="td" id="bedD"></div>
-            <div class="step"><button type="button" data-k="bed" data-s="-15">−15m</button><button type="button" data-k="bed" data-s="15">+15m</button></div></div>
-          <div class="tc"><small>Woke up</small><div class="tv" id="wakeV"></div><div class="td" id="wakeD"></div>
-            <div class="step"><button type="button" data-k="wake" data-s="-15">−15m</button><button type="button" data-k="wake" data-s="15">+15m</button></div></div>
+          <div class="tc"><label><small>Went to bed</small><input type="time" class="tv" id="bedV" step="60" aria-describedby="bedD"></label><div class="td" id="bedD"></div>
+            <div class="step"><button type="button" data-k="bed" data-s="-15" aria-label="Bedtime 15 minutes earlier">−15</button><button type="button" data-k="bed" data-s="-5" aria-label="Bedtime 5 minutes earlier">−5</button><button type="button" data-k="bed" data-s="5" aria-label="Bedtime 5 minutes later">+5</button><button type="button" data-k="bed" data-s="15" aria-label="Bedtime 15 minutes later">+15</button></div></div>
+          <div class="tc"><label><small>Woke up</small><input type="time" class="tv" id="wakeV" step="60" aria-describedby="wakeD"></label><div class="td" id="wakeD"></div>
+            <div class="step"><button type="button" data-k="wake" data-s="-15" aria-label="Wake-up 15 minutes earlier">−15</button><button type="button" data-k="wake" data-s="-5" aria-label="Wake-up 5 minutes earlier">−5</button><button type="button" data-k="wake" data-s="5" aria-label="Wake-up 5 minutes later">+5</button><button type="button" data-k="wake" data-s="15" aria-label="Wake-up 15 minutes later">+15</button></div></div>
         </div>
 
         <label class="lbl" style="display:grid;gap:4px;margin:0">Note (optional)<textarea id="note" maxlength="300" placeholder="Coffee late, woke once…"></textarea></label>
@@ -358,14 +363,15 @@ function drawSlider(){
     return b>a?`<div class="sother" style="left:${pc(a)}%;width:${pc(b-a)}%"></div>`:'';
   }).join('');
   const v=formVals(),b=bedDT(v),w=wakeDT(v);
-  $('bedV').textContent=fmtTime(b);$('bedD').textContent=fmtShort(b);
-  $('wakeV').textContent=fmtTime(w);$('wakeD').textContent=fmtShort(w);
+  if(document.activeElement!==$('bedV'))$('bedV').value=offTime(bedOff);$('bedD').textContent=fmtShort(b);
+  if(document.activeElement!==$('wakeV'))$('wakeV').value=offTime(wakeOff);$('wakeD').textContent=fmtShort(w);
+  $('kBed').classList.toggle('top',Math.abs(wakeOff-bedOff)<40&&bedOff>WIN/2);
   $('kBed').setAttribute('aria-valuetext',fmtTime(b)+' '+fmtShort(b));
   $('kWake').setAttribute('aria-valuetext',fmtTime(w)+' '+fmtShort(w));
   updCalc();
 }
-function setOff(k,o){
-  o=Math.round(o/STEP)*STEP;
+function setOff(k,o,snap){
+  o=snap?Math.round(o/STEP)*STEP:Math.round(o);
   if(k==='bed')bedOff=Math.max(0,Math.min(BED_MAX,Math.min(o,wakeOff-MIN_SLEEP)));
   else wakeOff=Math.min(WIN,Math.max(o,bedOff+MIN_SLEEP));
   drawSlider();
@@ -562,15 +568,23 @@ $('cPrev').addEventListener('click',()=>{calM=new Date(calM.getFullYear(),calM.g
 $('cNext').addEventListener('click',()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);drawCal()});
 $('cDays').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(b&&!b.disabled)pickDay(b.dataset.day)});
 
-const track=$('strack');let drag=null;
+const track=$('strack');let drag=null,grab=0;
 const offAt=x=>{const r=track.getBoundingClientRect();return Math.max(0,Math.min(1,(x-r.left)/r.width))*WIN};
 track.addEventListener('pointerdown',e=>{
   const o=offAt(e.clientX);
-  drag=e.target.id==='kBed'?'bed':e.target.id==='kWake'?'wake':(Math.abs(o-bedOff)<Math.abs(o-wakeOff)?'bed':'wake');
-  track.setPointerCapture(e.pointerId);setOff(drag,o);$(drag==='bed'?'kBed':'kWake').focus({preventScroll:true});e.preventDefault();
+  const onKnob=e.target.id==='kBed'||e.target.id==='kWake';
+  if(onKnob&&Math.abs(bedOff-wakeOff)<60){
+    // handles close together: pick by which side of the pair you grabbed
+    drag=o<(bedOff+wakeOff)/2?'bed':'wake';
+  }else drag=e.target.id==='kBed'?'bed':e.target.id==='kWake'?'wake':(Math.abs(o-bedOff)<=Math.abs(o-wakeOff)?(o>wakeOff?'wake':'bed'):'wake');
+  const cur=drag==='bed'?bedOff:wakeOff;
+  grab=onKnob?cur-o:0;
+  track.setPointerCapture(e.pointerId);
+  if(!onKnob)setOff(drag,o,true);
+  const kn=$(drag==='bed'?'kBed':'kWake');kn.classList.add('drag');kn.focus({preventScroll:true});e.preventDefault();
 });
-track.addEventListener('pointermove',e=>{if(drag)setOff(drag,offAt(e.clientX))});
-const endDrag=()=>{drag=null};
+track.addEventListener('pointermove',e=>{if(drag)setOff(drag,offAt(e.clientX)+grab,true)});
+const endDrag=()=>{drag=null;$('kBed').classList.remove('drag');$('kWake').classList.remove('drag')};
 track.addEventListener('pointerup',endDrag);track.addEventListener('pointercancel',endDrag);
 for(const[id,k]of[['kBed','bed'],['kWake','wake']]){
   $(id).addEventListener('keydown',e=>{
@@ -580,6 +594,29 @@ for(const[id,k]of[['kBed','bed'],['kWake','wake']]){
 }
 document.querySelector('.tcards').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;setOff(k,(k==='bed'?bedOff:wakeOff)+Number(b.dataset.s))});
 
+// manual time entry
+const timeToOff=v=>{if(!v)return null;const[h,m]=v.split(':').map(Number);return((h*60+m-1080)%1440+1440)%1440};
+$('bedV').addEventListener('change',e=>{
+  const o=timeToOff(e.target.value);if(o==null){drawSlider();return}
+  if(o>BED_MAX)return;
+  const len=wakeOff-bedOff;bedOff=o;
+  if(wakeOff<bedOff+MIN_SLEEP)wakeOff=Math.min(WIN,bedOff+Math.max(MIN_SLEEP,len));
+  drawSlider();
+});
+$('wakeV').addEventListener('change',e=>{
+  let o=timeToOff(e.target.value);if(o==null){drawSlider();return}
+  if(o<=bedOff)o+=1440;
+  if(o>WIN||o<bedOff+MIN_SLEEP)return;
+  wakeOff=o;drawSlider();
+});
+for(const id of['bedV','wakeV']){
+  $(id).addEventListener('blur',e=>{
+    const cur=offTime(id==='bedV'?bedOff:wakeOff);
+    if(e.target.value&&e.target.value!==cur)toast(id==='bedV'?'Bedtime must be between 6 pm and 12 pm':'Wake-up must be at least 15 min after bedtime, before 6 pm next day');
+    drawSlider();
+  });
+  $(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
+}
 $('cancel').addEventListener('click',resetForm);
 $('q').addEventListener('input',render);
 
