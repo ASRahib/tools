@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One habit at a time</title>
+<meta name="claude:search" content="A habit builder and daily habit tracker with a points game. Each habit is a colourful punch card that a person ticks once a day: a tick earns one point, a missed day costs one, and points buy the next habit at a rising price. Shows streaks and a two-week history on a pink ground. Separate panels open the price list and the log. Also called a streak app, habit tracker or gamified routine builder.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Figtree:wght@400;600;800&display=swap">
+<style>
+/* Loyalty punch cards on pink: a tick punches a hole and the ground shows through. */
+:root{color-scheme:light dark;--bg:light-dark(#f59abb,#350b1d);--ink:light-dark(#3a0a1f,#ffe1ea);--line:light-dark(#3a0a1f55,#ffe1ea44);--deep:light-dark(#ec7fa6,#4c132c);--card:#3a0a1f;--red:#d3201f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ol,ul{margin:0;padding:0}ol,ul{list-style:none}
+h2,.num{font-family:"Dela Gothic One",Figtree,sans-serif;font-weight:400;line-height:1.05}
+h2{font-size:26px;margin-bottom:18px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;border-radius:999px;background:none;padding:8px 18px;font-weight:800}
+button:disabled{cursor:not-allowed}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.band{padding:28px max(5vw,16px)}.in{max-width:1160px;margin:auto}
+.solid{background:var(--red);color:#fff}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header.band{padding-block:20px 22px}
+.bartop{display:flex;align-items:center;gap:10px;min-height:44px;--claude-color:var(--ink);--claude-background:transparent}
+h1{font-size:18px;font-weight:800;line-height:1.2;margin-right:auto}
+#pts{flex:none;background:var(--ink);color:var(--bg);border-radius:999px;padding:8px 18px;font-weight:600;line-height:1.4;white-space:nowrap}
+#bal{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;display:inline-block}
+#bal.bump{animation:bump .3s}
+@keyframes bump{50%{transform:scale(1.25)}}
+.today{margin-top:14px}.today b{font-size:26px;display:block;line-height:1.2}
+#note{margin-top:12px;font-weight:600}
+#nav{display:flex;gap:10px;margin-top:16px}#nav button{border:2px solid var(--ink)}
+</style>
+<header class="band"><div class="in">
+  <div class="bartop"><h1>One habit at a time</h1><p id="pts"><span id="bal">0</span> <span id="ballabel">points</span></p><claude-share></claude-share></div>
+  <p class="today"><b id="t1">Opening your habits…</b><span id="t2"></span></p>
+  <nav id="nav"><button id="ocost">Habit costs</button><button id="olog">Points log</button></nav>
+  <p id="note" role="status" hidden></p>
+</div></header>
+
+<style>
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:16px}
+.card{background:var(--c);color:var(--card);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.top{display:flex;gap:14px;align-items:center;justify-content:space-between}
+.top h3{font-size:21px;line-height:1.2;font-weight:800;overflow-wrap:anywhere}
+.top p{font-size:15px;margin-top:4px}
+.punch{flex:none;width:84px;height:84px;padding:0;border:3px dashed var(--card);font-size:15px;transition:transform .12s}
+.punch:active{transform:scale(.92)}
+.punch.on{border:0;background:var(--bg);color:var(--ink);box-shadow:inset 0 5px 7px #0006}
+.punch.pop{animation:pop .28s}
+@keyframes pop{0%{transform:scale(.5)}70%{transform:scale(1.1)}}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px 4px;border-top:2px dotted #3a0a1f66;padding-top:14px}
+.days i{font-style:normal;font-size:13px;width:32px;height:32px;margin:auto;border-radius:50%;display:grid;place-items:center;border:1.5px solid #3a0a1f77}
+.days .y{background:var(--bg);color:var(--ink);border:0;box-shadow:inset 0 3px 4px #0006;font-weight:800}
+.days .n{background:var(--red);border:0;color:#fff;font-weight:800;text-decoration:line-through}
+.days .o{border-color:transparent;opacity:.6}
+.days .t{border:2.5px dashed var(--card);font-weight:800}
+.foot{display:flex;justify-content:space-between;align-items:center;font-size:15px;margin:auto -8px -8px 0}
+.foot button{padding:8px;text-decoration:underline;text-underline-offset:3px}
+.buy{border:3px dashed var(--ink);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px;justify-content:center;min-height:250px}
+.buy h3{font-size:21px;font-weight:800;line-height:1.2}.buy .num{font-size:46px}
+.bar{height:14px;border-radius:9px;background:var(--deep);overflow:hidden}.bar i{display:block;height:100%;background:var(--ink);border-radius:9px}
+.buy button{align-self:start}
+.blank{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:24px;align-items:center;padding:clamp(20px,4vw,40px)}
+.blank h2{font-size:clamp(30px,5vw,44px);margin-bottom:12px}.blank p{margin-bottom:18px}
+.blank .days{border:0;padding:0}.blank .days i{width:min(44px,10vw);height:min(44px,10vw)}
+</style>
+<main class="band" style="padding-top:0"><div class="in"><div id="cards"></div></div></main>
+
+<style>
+.panel{--ink:#3a0a1f;--line:#3a0a1f33;padding:0 24px 24px;max-height:min(760px,calc(100dvh - 32px));overflow-y:auto;overscroll-behavior:contain}
+.panel>div{position:sticky;top:0;z-index:1;background:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 0 10px}
+.panel h2{margin:0}.panel>div button{margin-right:-12px;padding:8px 12px;text-decoration:underline;text-underline-offset:3px}
+#ladder li{display:grid;grid-template-columns:5.2em 1fr;gap:2px 12px;align-items:center;padding:7px 0}
+#ladder .b{display:flex;align-items:center;gap:8px;font-weight:800}
+#ladder .b i{height:22px;border-radius:5px;background:var(--ink);min-width:4px}
+#ladder .own{opacity:.72}#ladder .next .b i{background:var(--red)}
+#ladder small{grid-column:2;font-size:14px}
+#log li{display:grid;grid-template-columns:5.2em 1fr auto;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+#log b:last-child{font-size:18px;font-weight:800}
+#rules{margin-top:18px;font-size:15px;max-width:34em}
+</style>
+<dialog id="cost" class="panel" aria-labelledby="ch"><div><h2 id="ch">Habit costs</h2><button data-close>Close</button></div>
+  <ol id="ladder"></ol>
+    <p id="rules">Tick a habit for 1 point. Leave it unticked at midnight and you lose 1, even below zero. The day you add a habit is free of penalty. If you quit one, the points you spent on it are gone and the next habit drops back to the lower price.</p></dialog>
+<dialog id="plog" class="panel" aria-labelledby="lh"><div><h2 id="lh">Points log</h2><button data-close>Close</button></div>
+  <ul id="log"></ul></dialog>
+
+<style>
+dialog{border:0;border-radius:18px;padding:24px;width:min(440px,calc(100vw - 32px));background:#fff;color:var(--card)}
+dialog::backdrop{background:#1d0410bb}
+dialog h2{margin-bottom:8px}dialog label{display:block;font-weight:800;margin:14px 0 6px}
+dialog input{width:100%;min-height:50px;border:2px solid var(--card);border-radius:10px;padding:8px 14px;background:#fff}
+#chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}#chips button{background:#ffd9e5;font-weight:600;padding:8px 14px;font-size:15px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+#quit{color:#b01414;margin-left:auto}
+#toast{position:fixed;inset:auto 16px 16px;margin:auto;max-width:440px;background:#3a0a1f;color:#fff;border:2px solid #ffe1ea;border-radius:14px;padding:8px 8px 8px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px}
+#toast button{text-decoration:underline}
+</style>
+<dialog id="dlg" aria-labelledby="dt"><form id="form">
+  <h2 id="dt"></h2><p id="dp"></p>
+  <label for="hname">Habit name</label>
+  <input id="hname" maxlength="60" required autocomplete="off">
+  <div id="chips"></div>
+  <div class="acts"><button class="solid" id="ok"></button><button type="button" id="cancel">Cancel</button><button type="button" id="quit">Quit habit</button></div>
+</form></dialog>
+<div id="toast" role="status" hidden><span id="tmsg"></span><button id="undo">Undo</button></div>
+
+<script>
+{
+const $=i=>document.getElementById(i), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const STOCK=['#ffffff','#ffd43b','#a5dcff','#ffc59b','#d6ccff','#c8efb0'];
+const IDEAS=['Read 10 pages','Walk 20 minutes','Drink 8 glasses of water','Sleep before midnight','Stretch for 5 minutes'];
+
+/* ---- dates: local days as YYYY-MM-DD ---- */
+const str=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const today=()=>str(new Date());
+const num=s=>{const[y,m,d]=s.split('-');return Date.UTC(y,m-1,d)/864e5};
+const from=n=>new Date(n*864e5).toISOString().slice(0,10);           // n is already a whole UTC day
+const nice=s=>new Date(num(s)*864e5).toLocaleDateString('en',{timeZone:'UTC',month:'short',day:'numeric'});
+
+/* ---- the game ---- */
+// 2nd 5, 3rd 10, 4th 20, 5th 35, 6th 55, 7th 80 ... each step up is 5 more than the last
+const price=n=>n<2?0:5+5*(n-1)*(n-2)/2;
+// Points are always worked out from the history, so nothing can drift.
+function tally(h){
+  const t=num(today()), a=num(h.created), e=h.ended?num(h.ended):t;
+  const done=[...new Set(h.done||[])].map(num).filter(d=>d>=a&&(h.ended?d<e:d<=t));
+  const missed=Math.max(0,e-a-1)-done.filter(d=>d>a&&d<e).length;
+  return{done:new Set(done),missed,net:done.length-missed-(h.paid||0)};
+}
+function streak(set){let d=num(today()),n=0;if(!set.has(d))d--;while(set.has(d)){n++;d--}return n}
+
+/* ---- state and saving ---- */
+let habits=[], ready=false, col=null, popped=null, lastBal=null, server=[], lastDay=today();
+const KEY='one-habit-v1', queue={};
+const active=()=>habits.filter(h=>!h.ended).sort((a,b)=>a.at-b.at);
+const balance=()=>habits.reduce((s,h)=>s+tally(h).net,0);
+const note=m=>{$('note').textContent=m||'';$('note').hidden=!m};
+
+function put(h){habits=habits.filter(x=>x.id!==h.id).concat(h);save(h.id,h);render()}
+function drop(id){habits=habits.filter(x=>x.id!==id);save(id,null);render()}
+async function save(id,val){
+  if(!col){try{localStorage.setItem(KEY,JSON.stringify(habits))}catch{note('This browser is blocking storage, so changes will be lost when you close the page.')}return}
+  if(queue[id]){queue[id].next={val};return}
+  const q=queue[id]={next:{val}};
+  try{
+    while(q.next){const v=q.next.val;q.next=null;
+      if(v){const{id:_,...body}=v;await col.doc(id).set(body)}else await col.doc(id).delete()}
+    delete queue[id];note('');
+  }catch(e){delete queue[id];habits=server.slice();render();note("That change didn't save. Check your connection and try again.")}
+}
+function local(){
+  try{habits=(JSON.parse(localStorage.getItem(KEY))||[]).filter(h=>h.created)}catch{habits=[]}
+  ready=true;render();
+}
+async function connect(){
+  if(!window.claude?.use)return local();
+  const slow=setTimeout(()=>note('Still connecting to your saved habits. Check your internet connection.'),10000);
+  let db=null,uid=null;
+  try{const[d,u]=await Promise.all([claude.use('db'),claude.use('user')]);db=d;uid=u&&await u.id()}catch{}
+  if(!db||!uid){clearTimeout(slow);local();note('Your habits are saved in this browser only. Sign in to Claude to keep them across devices.');return}
+  col=db.collection('data/users/'+uid);
+  col.onSnapshot(s=>{
+    const cached=s.metadata?.fromCache;
+    if(cached&&!s.docs.length)return;
+    server=s.docs.map(d=>({...d.data(),id:d.id})).filter(h=>h.created);
+    // keep our own version of anything still being saved
+    habits=server.filter(h=>!queue[h.id]).concat(habits.filter(h=>queue[h.id]));
+    if(!cached){if(!ready)note('');ready=true;clearTimeout(slow)}
+    render();
+  },()=>{clearTimeout(slow);ready=false;render();note("Couldn't load your saved habits. Reopen the page to try again.")});
+}
+
+/* ---- drawing ---- */
+function dayDots(h,set){
+  const t=num(today()),a=num(h.created);let out='';
+  for(let d=t-13;d<=t;d++){
+    const k=set.has(d)?'y':d<a?'o':d===t?'t':d===a?'':'n';
+    const say={y:'done',n:'missed',t:'today, not ticked yet',o:'before you started','':'first day, no penalty'}[k];
+    out+=`<i class="${k}" title="${nice(from(d))}: ${say}">${+from(d).slice(8)}</i>`;
+  }
+  return out;
+}
+function render(){
+  const focus=document.activeElement?.dataset?.k, list=active(), n=list.length, bal=balance(), T=today(), t=num(T);
+  if(!ready&&!habits.length){$('cards').innerHTML='';$('nav').hidden=true;return}
+  $('nav').hidden=false;
+  $('bal').textContent=String(bal).replace('-','−');
+  $('ballabel').textContent=Math.abs(bal)===1?'point':'points';
+  if(lastBal!==null&&lastBal!==bal){$('bal').classList.remove('bump');void $('bal').offsetWidth;$('bal').classList.add('bump')}
+  lastBal=bal;
+
+  const left=list.filter(h=>!tally(h).done.has(t)), due=left.filter(h=>h.created!==T).length;
+  const now=new Date(), mins=Math.ceil((new Date(now.getFullYear(),now.getMonth(),now.getDate()+1)-now)/6e4);
+  const time=mins>=60?Math.floor(mins/60)+' h':mins+' min';
+  $('t1').textContent=!n?'Start with one habit':left.length?`${n-left.length} of ${n} ticked today`:'All done for today';
+  $('t2').textContent=!n?'Your first one is free.':!left.length?'Come back tomorrow for more points.':due?`${time} left. Leaving ${due===1?'it':'them'} unticked costs ${due} point${due>1?'s':''}.`:`${time} left today. No penalty on a habit's first day.`;
+
+  const cost=price(n+1), can=bal>=cost, dis=ready?'':'disabled';
+  $('cards').innerHTML=!n?
+    `<article class="card blank" style="--c:#fff"><div><h2>Pick one habit</h2><p>Tick it every day to earn points. Five points buy your second habit.</p><button class="solid" data-act="add" data-k="add" ${dis}>Add my first habit, free</button></div>
+     <div class="days" aria-hidden="true">${Array.from({length:14},(_,i)=>`<i class="${i<5?'y':i===5?'t':''}">${i<5?'+1':i===5?'?':''}</i>`).join('')}</div></article>`
+   :list.map((h,i)=>{
+      const r=tally(h),on=r.done.has(t),s=streak(r.done);
+      return `<article class="card" style="--c:${STOCK[(h.color??i)%STOCK.length]}">
+        <div class="top"><div><h3 dir="auto">${esc(h.name)}</h3><p>${s?`${s} day streak`:'No streak yet'}</p></div>
+        <button class="punch ${on?'on':''} ${popped===h.id?'pop':''}" data-act="tick" data-id="${esc(h.id)}" data-k="t${esc(h.id)}" aria-pressed="${on}" aria-label="${on?'Untick':'Tick'} ${esc(h.name)} for today" ${dis}>${on?'<svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 6"/></svg>':'Tick'}</button></div>
+        <div class="days" role="img" aria-label="Last 14 days for ${esc(h.name)}">${dayDots(h,r.done)}</div>
+        <div class="foot"><span>${r.done.size} done, ${r.missed} missed</span><button data-act="edit" data-id="${esc(h.id)}" data-k="e${esc(h.id)}" aria-label="Edit ${esc(h.name)}" ${dis}>Edit</button></div>
+      </article>`}).join('')+
+    `<article class="buy"><h3>Your next habit</h3><p><span class="num">${cost}</span> points</p>
+      <div class="bar" aria-hidden="true"><i style="width:${Math.max(0,Math.min(100,bal/cost*100))}%"></i></div>
+      ${can?`<button class="solid" data-act="add" data-k="add" ${dis}>Buy a new habit</button>`:`<p><b>${cost-bal} more to go.</b> Tick everything and that takes ${Math.ceil((cost-bal)/n)} day${Math.ceil((cost-bal)/n)>1?'s':''}.</p>`}</article>`;
+  popped=null;
+  if(focus)[...document.querySelectorAll('[data-k]')].find(e=>e.dataset.k===focus)?.focus();
+
+  const top=Math.max(7,n+3), ord=k=>k+(k%100>10&&k%100<14?'th':['th','st','nd','rd'][k%10]||'th');
+  $('ladder').innerHTML=Array.from({length:top},(_,i)=>i+1).map(k=>`<li class="${k<=n?'own':k===n+1?'next':''}"><b>${ord(k)}</b><span class="b"><i style="width:${price(k)/price(top)*78}%"></i>${price(k)||'Free'}</span><small>${k<=n?'Yours':k===1?'Start here':`About ${Math.ceil(price(k)/(k-1))} perfect days with ${k-1} habit${k>2?'s':''}`}</small></li>`).join('');
+
+  const rows=[];
+  for(let d=t;d>t-14;d--){
+    let y=0,m=0,p=0;const did=[];
+    for(const h of habits){
+      const a=num(h.created),e=h.ended?num(h.ended):null,has=tally(h).done.has(d);
+      if(has)y++;else if(d>a&&d<(e??t))m++;
+      if(a===d){did.push((h.paid?'bought ':'started ')+h.name);p+=h.paid||0}
+      if(e===d)did.push('quit '+h.name);
+    }
+    if(y)did.unshift(y+' ticked');if(m)did.splice(y?1:0,0,m+' missed');
+    if(did.length){const v=y-m-p,s=did.join(', ');rows.push(`<li><b>${d===t?'Today':nice(from(d))}</b><span>${esc(s[0].toUpperCase()+s.slice(1))}</span><b>${v>0?'+':v<0?'−':''}${Math.abs(v)}</b></li>`)}
+  }
+  $('log').innerHTML=rows.join('')||'<li style="display:block">Your ticks, misses and purchases from the last two weeks will show here.</li>';
+}
+
+/* ---- actions ---- */
+let mode=null, undoFn=null, tt;
+function toast(m,u){$('tmsg').textContent=m;undoFn=u;$('undo').hidden=!u;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,8000)}
+$('undo').onclick=()=>{$('toast').hidden=true;undoFn?.()};
+function open(id,text){
+  const h=id&&habits.find(x=>x.id===id), c=price(active().length+1);
+  mode={id:h?id:null};
+  $('dt').textContent=h?'Edit habit':c?'Buy a new habit':'Your first habit';
+  $('dp').textContent=h?'Quitting keeps the points you earned before today. The price you paid is not refunded.':c?`This costs ${c} points and leaves you with ${balance()-c}.`:'Make it small enough to do on a bad day.';
+  $('ok').textContent=h?'Save name':c?`Buy for ${c} points`:'Start this habit';
+  $('quit').hidden=!h;$('chips').hidden=!!h;
+  const have=active().map(x=>x.name);
+  $('chips').innerHTML=IDEAS.filter(x=>!have.includes(x)).map(x=>`<button type="button">${x}</button>`).join('');
+  $('hname').value=text??h?.name??'';
+  if(!$('dlg').open)$('dlg').showModal();$('hname').focus();
+}
+$('chips').onclick=e=>{if(e.target.matches('button')){$('hname').value=e.target.textContent;$('hname').focus()}};
+$('cancel').onclick=()=>$('dlg').close();
+$('form').onsubmit=e=>{
+  e.preventDefault();
+  const name=$('hname').value.trim();if(!name||!ready)return;
+  if(mode.id){const h=habits.find(x=>x.id===mode.id);if(h&&h.name!==name)put({...h,name})}
+  else{
+    const list=active(),c=price(list.length+1);
+    if(balance()<c){$('dlg').close();toast(`You need ${c} points for this habit.`);return}
+    const used=list.map(h=>h.color),free=STOCK.findIndex((_,i)=>!used.includes(i));
+    put({id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,created:today(),at:Date.now(),paid:c,ended:null,done:[],color:free<0?list.length%STOCK.length:free});
+  }
+  $('dlg').close();
+};
+$('quit').onclick=()=>{
+  const h=habits.find(x=>x.id===mode.id);$('dlg').close();if(!h)return;
+  // added today: undo it completely, price included. Otherwise close it, and today no longer counts.
+  if(h.created===today()){drop(h.id);toast(`Removed ${h.name}.${h.paid?' Points refunded.':''}`,()=>put(h))}
+  else{put({...h,ended:today()});toast(`You quit ${h.name}.`,()=>put(h))}
+};
+$('cards').onclick=e=>{
+  const b=e.target.closest('[data-act]');if(!b||!ready)return;
+  if(b.dataset.act==='add')return open();
+  if(b.dataset.act==='edit')return open(b.dataset.id);
+  const h=habits.find(x=>x.id===b.dataset.id),T=today();if(!h)return;
+  const on=(h.done||[]).includes(T);if(!on)popped=h.id;
+  put({...h,done:on?h.done.filter(d=>d!==T):[...(h.done||[]),T]});
+};
+
+$('ocost').onclick=()=>$('cost').showModal();
+$('olog').onclick=()=>$('plog').showModal();
+for(const p of document.querySelectorAll('.panel'))p.onclick=e=>{if(e.target===p||e.target.matches('[data-close]'))p.close()};
+
+/* ---- midnight, and returning to the app ---- */
+const fresh=()=>{if(today()!==lastDay||!document.activeElement?.closest?.('#cards')){lastDay=today();render()}};
+setInterval(fresh,30000);document.addEventListener('visibilitychange',()=>document.hidden||fresh());
+
+/* ---- keep an open form when the page updates ---- */
+let draft=null;
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({draft:$('dlg').open?{id:mode.id,text:$('hname').value}:null}));
+const start=d=>{draft=d?.draft;connect();if(draft){const iv=setInterval(()=>{if(ready){clearInterval(iv);if(!draft.id||habits.some(h=>h.id===draft.id))open(draft.id,draft.text)}},100)}};
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
